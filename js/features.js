@@ -186,46 +186,57 @@
 
 (function() {
     var KEY = 'keepaliveAudioEnabled';
-    /* 首选远程音频，加载失败自动回退到本地内置音频，不再依赖单一外链 */
-    var SOURCES = [
-        'https://storage.linkship.net/shared/audio/0db914b9-a94f-4f58-9759-7e95bf58778c.mp3',
-        'audio/keepalive.wav'
-    ];
-    var _audio = null;
-    var _srcIndex = 0;
-    var _allFailed = false;
+    /* 用 Web Audio 播一个极低音量正弦波来保活：浏览器会认为页面在播放音频、
+       避免后台被挂起，同时不会在通知栏生成「媒体播放」卡片（<audio> 会） */
+    var _ctx = null, _osc = null, _gain = null;
+    var _audio = null;          /* 仅在不支持 Web Audio 时兜底 */
     var _unlockBound = false;
     var _watchdog = null;
+    var _bgFailCount = 0;
 
     function _get() { return localStorage.getItem(KEY) === 'true'; }
 
-    function _createAudio() {
-        if (_audio) return _audio;
-        _audio = new Audio();
-        _audio.loop   = true;
-        _audio.volume = 0.01;
-        _audio.preload = 'auto';
-        _audio.setAttribute('playsinline', '');
-        _audio.addEventListener('play',  function(){ _setUI(true);  });
-        _audio.addEventListener('pause', function(){
-            _setUI(false);
-            if (_get() && !_allFailed) setTimeout(_tryPlay, 1200);
-        });
-        _audio.addEventListener('error', function(){ _nextSource(); });
-        _audio.src = SOURCES[_srcIndex];
-        return _audio;
+    function _isRunning() {
+        if (_ctx && _ctx.state === 'running') return true;
+        return !!(_audio && !_audio.paused);
     }
 
-    function _nextSource() {
-        if (_srcIndex >= SOURCES.length - 1) {
-            _allFailed = true;
-            _setUI(false);
-            return;
+    function _createCtx() {
+        if (_ctx) return _ctx;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+            _ctx = new AC();
+            _osc = _ctx.createOscillator();
+            _gain = _ctx.createGain();
+            _osc.type = 'sine';
+            _osc.frequency.value = 200;
+            /* 约 -46dB，手机外放基本不可闻，但足以被浏览器判定为“正在播放” */
+            _gain.gain.value = 0.005;
+            _osc.connect(_gain);
+            _gain.connect(_ctx.destination);
+            _osc.start();
+            if (_ctx.addEventListener) {
+                _ctx.addEventListener('statechange', function(){ _setUI(_isRunning()); });
+            }
+        } catch (e) {
+            _ctx = null;
+            return null;
         }
-        _srcIndex += 1;
-        _audio.src = SOURCES[_srcIndex];
-        _audio.load();
-        _tryPlay();
+        return _ctx;
+    }
+
+    function _fallbackAudio() {
+        if (!_audio) {
+            _audio = new Audio('audio/keepalive.wav');
+            _audio.loop = true;
+            _audio.volume = 0.01;
+            _audio.setAttribute('playsinline', '');
+            _audio.addEventListener('play',  function(){ _setUI(true);  });
+            _audio.addEventListener('pause', function(){ _setUI(false); });
+        }
+        var p = _audio.play();
+        if (p && p.then) p.catch(function(){ _setUI(false); _bindUnlock(); });
     }
 
     function _bindUnlock() {
@@ -234,8 +245,8 @@
         var events = ['pointerdown', 'touchstart', 'click', 'keydown'];
         function unlock() {
             if (!_get()) return;
-            _tryPlay();
-            if (_audio && !_audio.paused) {
+            _resume();
+            if (_isRunning()) {
                 events.forEach(function(ev){ document.removeEventListener(ev, unlock, true); });
                 _unlockBound = false;
             }
@@ -243,16 +254,30 @@
         events.forEach(function(ev){ document.addEventListener(ev, unlock, true); });
     }
 
-    function _tryPlay() {
+    function _resume() {
         if (!_get()) return;
-        var a = _createAudio();
-        if (!a.paused) { _setUI(true); return; }
-        var p = a.play();
+        var ctx = _createCtx();
+        if (!ctx) { _fallbackAudio(); return; }
+        if (ctx.state === 'running') {
+            if (_audio && !_audio.paused) _audio.pause();
+            _setUI(true);
+            return;
+        }
+        var p = ctx.resume();
+        /* 浏览器要求手势才能启动音频：任意一次点击/触摸后都再试一次 */
+        _bindUnlock();
         if (p && p.then) {
-            p.catch(function(err){
+            p.then(function(){
+                var running = ctx.state === 'running';
+                _setUI(running);
+                if (!running) _bindUnlock();
+            }).catch(function(){
                 _setUI(false);
-                if (!err || err.name === 'NotAllowedError' || err.name === 'AbortError') _bindUnlock();
+                _bindUnlock();
             });
+        } else {
+            _setUI(ctx.state === 'running');
+            if (ctx.state !== 'running') _bindUnlock();
         }
     }
 
@@ -267,9 +292,8 @@
             dot.className = 'keepalive-dot' + (playing ? ' alive' : '');
         }
         if (desc) {
-            if (!_get())       desc.textContent = '静音循环音频，防止页面被系统挂起';
+            if (!_get())       desc.textContent = '静音保活，防止页面被系统挂起';
             else if (playing)  desc.textContent = '运行中 · 页面已保活';
-            else if (_allFailed) desc.textContent = '音频加载失败，正在自动重试…';
             else               desc.textContent = '等待交互后启动…';
         }
         if (row)  row.style.display = _get() ? 'flex' : 'none';
@@ -278,7 +302,8 @@
     }
 
     function _stop() {
-        if (_audio) { _audio.pause(); _audio.currentTime = 0; }
+        if (_ctx && _ctx.state === 'running') { try { _ctx.suspend(); } catch(e) {} }
+        if (_audio) _audio.pause();
         _setUI(false);
     }
 
@@ -286,14 +311,16 @@
     function _startWatchdog() {
         if (_watchdog) return;
         _watchdog = setInterval(function(){
-            if (!_get()) return;
-            if (_audio && !_audio.paused) return;
-            if (_allFailed) {
-                _allFailed = false;
-                _srcIndex = 0;
-                if (_audio) { _audio.src = SOURCES[0]; _audio.load(); }
+            if (!_get()) { _bgFailCount = 0; return; }
+            if (_isRunning()) { _bgFailCount = 0; return; }
+            _resume();
+            /* 后台若持续无法维持 Web Audio，退回音频元素保活（会出现媒体卡片，但能活下去） */
+            if (document.hidden && _ctx && _ctx.state === 'suspended') _bgFailCount++;
+            else _bgFailCount = 0;
+            if (_bgFailCount >= 3) {
+                _bgFailCount = 0;
+                _fallbackAudio();
             }
-            _tryPlay();
         }, 20000);
     }
 
@@ -301,33 +328,30 @@
         var next = !_get();
         localStorage.setItem(KEY, String(next));
         if (next) {
-            _srcIndex = 0;
-            _allFailed = false;
-            if (_audio) { _audio.src = SOURCES[0]; _audio.load(); }
             _startWatchdog();
-            _tryPlay();
-            if (typeof showNotification === 'function') showNotification('保活音频已开启 🎵', 'success', 2000);
+            _resume();
+            if (typeof showNotification === 'function') showNotification('后台保活已开启', 'success', 2000);
         } else {
             _stop();
-            if (typeof showNotification === 'function') showNotification('保活音频已关闭', 'info', 1500);
+            if (typeof showNotification === 'function') showNotification('后台保活已关闭', 'info', 1500);
         }
-        _setUI(next && !!_audio && !_audio.paused);
+        _setUI(next && _isRunning());
     };
 
     /* 回到前台、页面恢复、窗口聚焦时都尝试续播 */
     document.addEventListener('visibilitychange', function(){
-        if (_get()) _tryPlay();
+        if (_get()) _resume();
     });
-    window.addEventListener('pageshow', function(){ if (_get()) _tryPlay(); });
-    window.addEventListener('focus',    function(){ if (_get()) _tryPlay(); });
+    window.addEventListener('pageshow', function(){ if (_get()) _resume(); });
+    window.addEventListener('focus',    function(){ if (_get()) _resume(); });
 
     document.addEventListener('DOMContentLoaded', function(){
         _setUI(false);
-        if (_get()) { _startWatchdog(); _tryPlay(); }
+        if (_get()) { _startWatchdog(); _resume(); }
     });
     setTimeout(function(){
-        _setUI(_get() && !!_audio && !_audio.paused);
-        if (_get()) { _startWatchdog(); if (!_audio || _audio.paused) _tryPlay(); }
+        _setUI(_get() && _isRunning());
+        if (_get()) { _startWatchdog(); if (!_isRunning()) _resume(); }
     }, 1800);
 })();
 

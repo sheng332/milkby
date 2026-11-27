@@ -1,5 +1,5 @@
 /* 传讯 PWA Service Worker —— 让站点可安装并支持离线访问 */
-const CACHE_VERSION = 'milkby-v2';
+const CACHE_VERSION = 'milkby-v3';
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 
 /* 核心资源：安装时预缓存 */
