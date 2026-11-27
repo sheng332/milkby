@@ -1,5 +1,5 @@
 /* 传讯 PWA Service Worker —— 让站点可安装并支持离线访问 */
-const CACHE_VERSION = 'milkby-v1';
+const CACHE_VERSION = 'milkby-v2';
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 
 /* 核心资源：安装时预缓存 */
@@ -28,7 +28,8 @@ const CORE_ASSETS = [
   './js/pwa.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './audio/keepalive.wav'
 ];
 
 self.addEventListener('install', (event) => {
@@ -115,3 +116,27 @@ async function staleWhileRevalidate(request) {
   if (response) return response;
   return new Response('', { status: 504, statusText: 'Offline' });
 }
+
+/* 点击通知：优先聚焦已打开的页面，否则新开一个 */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true
+      });
+      for (const client of clientList) {
+        if ('focus' in client) {
+          await client.focus();
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(targetUrl);
+      }
+    })()
+  );
+});

@@ -532,17 +532,39 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-window._sendPartnerNotification = function(title, body) {
+/* 统一走 Service Worker 通知：Android Chrome 不允许 new Notification()，必须用 SW 的 showNotification */
+window.__showSystemNotification = function(title, options) {
+    options = options || {};
+    function fallback() {
+        try {
+            if (typeof Notification === 'function' && Notification.permission === 'granted') {
+                new Notification(title, options);
+            }
+        } catch(e) {}
+    }
+    if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function(reg) {
+            return reg.showNotification(title, options);
+        }).catch(fallback);
+    } else {
+        fallback();
+    }
+};
+
+window._sendPartnerNotification = function(title, body, opts) {
     try {
         if (localStorage.getItem('notifEnabled') !== '1') return;
         if (!('Notification' in window)) return;
         if (Notification.permission !== 'granted') return;
         if (!document.hidden) return;
-        new Notification(title || '传讯', {
+        opts = opts || {};
+        window.__showSystemNotification(title || '传讯', {
             body: body || '对方发来了消息',
-            icon: (document.querySelector('#partner-avatar img') || {}).src,
-            tag: 'partner-msg',
-            renotify: true
+            icon: 'icons/icon-192.png',
+            badge: 'icons/icon-192.png',
+            tag: opts.tag || 'partner-msg',
+            renotify: true,
+            data: { url: './' }
         });
     } catch(e) {}
 };
@@ -559,7 +581,15 @@ window.handleNotifToggle = function(checkbox) {
             if (perm === 'granted') {
                 if (statusEl) statusEl.textContent = '✅ 已开启 — 当页面在后台时，收到消息会弹出系统通知';
                 localStorage.setItem('notifEnabled', '1');
-                try { new Notification('传讯通知已开启 ✨', { body: '你现在可以在后台收到消息提醒了', tag: 'notif-test' }); } catch(e) {}
+                try {
+                    if (typeof window.__showSystemNotification === 'function') {
+                        window.__showSystemNotification('传讯通知已开启 ✨', {
+                            body: '你现在可以在后台收到消息提醒了',
+                            icon: 'icons/icon-192.png',
+                            tag: 'notif-test'
+                        });
+                    }
+                } catch(e) {}
             } else if (perm === 'denied') {
                 checkbox.checked = false;
                 if (statusEl) statusEl.textContent = '❌ 权限被拒绝，请自行搜索如何开启';

@@ -144,7 +144,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         })();
 
         setTimeout(async () => {
-            if ('Notification' in window && Notification.permission === 'default') {
+            /* 移动端浏览器要求通知权限必须由用户手势触发，这里仅在桌面端自动询问，
+               移动端请通过「后台消息推送」开关开启 */
+            const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+            if (!isMobile && 'Notification' in window && Notification.permission === 'default') {
                 try {
                     const permission = await Notification.requestPermission();
                     if (permission === 'granted') {

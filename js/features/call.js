@@ -667,6 +667,10 @@ html:not([data-theme="dark"])[data-color-theme="black-white"] .message-sent{
         ov.classList.add('visible');
         clearTimeout(S.incomingTimer);
 
+        if (typeof window._sendPartnerNotification === 'function') {
+            window._sendPartnerNotification(getName(), '正在给你打电话…', { tag: 'incoming-call' });
+        }
+
         const autoRejectChance = 0.30;
         if (Math.random() < autoRejectChance) {
             const rejectDelay = 4000 + Math.random() * 6000;

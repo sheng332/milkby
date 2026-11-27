@@ -792,15 +792,28 @@ function manageAutoSendTimer() {
         clearInterval(autoSendTimer);
         autoSendTimer = null;
     }
-    if (settings.autoSendEnabled) {
-        const intervalMs = settings.autoSendInterval * 60 * 1000;
-        
-        autoSendTimer = setInterval(() => {
-            if (!document.body.classList.contains('batch-favorite-mode')) {
-                simulateReply(); 
-            }
-        }, intervalMs);
+    const NEXT_KEY = 'autoSendNextAt';
+    if (!settings.autoSendEnabled) {
+        try { localStorage.removeItem(NEXT_KEY); } catch(e) {}
+        return;
     }
+    const intervalMs = Math.max(1, Number(settings.autoSendInterval) || 5) * 60 * 1000;
+    let nextAt = parseInt(localStorage.getItem(NEXT_KEY) || '0', 10);
+    const now = Date.now();
+    if (!nextAt || nextAt > now + intervalMs) nextAt = now + intervalMs;
+    try { localStorage.setItem(NEXT_KEY, String(nextAt)); } catch(e) {}
+
+    /* 用短周期轮询代替一次性大间隔：后台被浏览器节流（定时器最快约 1 分钟一次）时
+       仍能按时补发，而不是整段延迟或丢失 */
+    autoSendTimer = setInterval(() => {
+        if (!settings.autoSendEnabled) return;
+        if (Date.now() < nextAt) return;
+        nextAt = Date.now() + intervalMs;
+        try { localStorage.setItem(NEXT_KEY, String(nextAt)); } catch(e) {}
+        if (!document.body.classList.contains('batch-favorite-mode')) {
+            simulateReply();
+        }
+    }, 15000);
 }
 
         const updateUI = () => {

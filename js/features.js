@@ -186,21 +186,74 @@
 
 (function() {
     var KEY = 'keepaliveAudioEnabled';
-    var SRC = 'https://storage.linkship.net/shared/audio/0db914b9-a94f-4f58-9759-7e95bf58778c.mp3';
+    /* 首选远程音频，加载失败自动回退到本地内置音频，不再依赖单一外链 */
+    var SOURCES = [
+        'https://storage.linkship.net/shared/audio/0db914b9-a94f-4f58-9759-7e95bf58778c.mp3',
+        'audio/keepalive.wav'
+    ];
     var _audio = null;
+    var _srcIndex = 0;
+    var _allFailed = false;
     var _unlockBound = false;
+    var _watchdog = null;
 
     function _get() { return localStorage.getItem(KEY) === 'true'; }
 
     function _createAudio() {
         if (_audio) return _audio;
-        _audio = new Audio(SRC);
+        _audio = new Audio();
         _audio.loop   = true;
         _audio.volume = 0.01;
         _audio.preload = 'auto';
+        _audio.setAttribute('playsinline', '');
         _audio.addEventListener('play',  function(){ _setUI(true);  });
-        _audio.addEventListener('pause', function(){ _setUI(false); });
+        _audio.addEventListener('pause', function(){
+            _setUI(false);
+            if (_get() && !_allFailed) setTimeout(_tryPlay, 1200);
+        });
+        _audio.addEventListener('error', function(){ _nextSource(); });
+        _audio.src = SOURCES[_srcIndex];
         return _audio;
+    }
+
+    function _nextSource() {
+        if (_srcIndex >= SOURCES.length - 1) {
+            _allFailed = true;
+            _setUI(false);
+            return;
+        }
+        _srcIndex += 1;
+        _audio.src = SOURCES[_srcIndex];
+        _audio.load();
+        _tryPlay();
+    }
+
+    function _bindUnlock() {
+        if (_unlockBound) return;
+        _unlockBound = true;
+        var events = ['pointerdown', 'touchstart', 'click', 'keydown'];
+        function unlock() {
+            if (!_get()) return;
+            _tryPlay();
+            if (_audio && !_audio.paused) {
+                events.forEach(function(ev){ document.removeEventListener(ev, unlock, true); });
+                _unlockBound = false;
+            }
+        }
+        events.forEach(function(ev){ document.addEventListener(ev, unlock, true); });
+    }
+
+    function _tryPlay() {
+        if (!_get()) return;
+        var a = _createAudio();
+        if (!a.paused) { _setUI(true); return; }
+        var p = a.play();
+        if (p && p.then) {
+            p.catch(function(err){
+                _setUI(false);
+                if (!err || err.name === 'NotAllowedError' || err.name === 'AbortError') _bindUnlock();
+            });
+        }
     }
 
     function _setUI(playing) {
@@ -214,29 +267,14 @@
             dot.className = 'keepalive-dot' + (playing ? ' alive' : '');
         }
         if (desc) {
-            if (!_get())      desc.textContent = '静音循环音频，防止页面被系统挂起';
-            else if (playing) desc.textContent = '运行中 · 页面已保活';
-            else              desc.textContent = '等待交互后启动…';
+            if (!_get())       desc.textContent = '静音循环音频，防止页面被系统挂起';
+            else if (playing)  desc.textContent = '运行中 · 页面已保活';
+            else if (_allFailed) desc.textContent = '音频加载失败，正在自动重试…';
+            else               desc.textContent = '等待交互后启动…';
         }
         if (row)  row.style.display = _get() ? 'flex' : 'none';
         var bars = document.querySelectorAll('.keepalive-wave-bar');
         bars.forEach(function(b){ b.style.animationPlayState = playing ? 'running' : 'paused'; });
-    }
-
-    function _start() {
-        var a = _createAudio();
-        var p = a.play();
-        if (p && p.then) {
-            p.catch(function(){
-                _setUI(false);
-                if (!_unlockBound) {
-                    _unlockBound = true;
-                    function unlock(){ if(_get()) a.play().catch(function(){}); _unlockBound=false; }
-                    document.addEventListener('touchstart', unlock, { once:true });
-                    document.addEventListener('click',      unlock, { once:true });
-                }
-            });
-        }
     }
 
     function _stop() {
@@ -244,32 +282,52 @@
         _setUI(false);
     }
 
+    /* 看门狗：后台被系统暂停/音频被中断后自动尝试恢复 */
+    function _startWatchdog() {
+        if (_watchdog) return;
+        _watchdog = setInterval(function(){
+            if (!_get()) return;
+            if (_audio && !_audio.paused) return;
+            if (_allFailed) {
+                _allFailed = false;
+                _srcIndex = 0;
+                if (_audio) { _audio.src = SOURCES[0]; _audio.load(); }
+            }
+            _tryPlay();
+        }, 20000);
+    }
+
     window._toggleKeepaliveAudio = function() {
         var next = !_get();
         localStorage.setItem(KEY, String(next));
         if (next) {
-            _start();
+            _srcIndex = 0;
+            _allFailed = false;
+            if (_audio) { _audio.src = SOURCES[0]; _audio.load(); }
+            _startWatchdog();
+            _tryPlay();
             if (typeof showNotification === 'function') showNotification('保活音频已开启 🎵', 'success', 2000);
         } else {
             _stop();
             if (typeof showNotification === 'function') showNotification('保活音频已关闭', 'info', 1500);
         }
-        _setUI(next && _audio && !_audio.paused);
+        _setUI(next && !!_audio && !_audio.paused);
     };
 
+    /* 回到前台、页面恢复、窗口聚焦时都尝试续播 */
     document.addEventListener('visibilitychange', function(){
-        if (_get() && document.visibilityState === 'visible' && _audio && _audio.paused) {
-            _audio.play().catch(function(){});
-        }
+        if (_get()) _tryPlay();
     });
+    window.addEventListener('pageshow', function(){ if (_get()) _tryPlay(); });
+    window.addEventListener('focus',    function(){ if (_get()) _tryPlay(); });
 
     document.addEventListener('DOMContentLoaded', function(){
         _setUI(false);
-        if (_get()) _start();
+        if (_get()) { _startWatchdog(); _tryPlay(); }
     });
     setTimeout(function(){
         _setUI(_get() && !!_audio && !_audio.paused);
-        if (_get() && (!_audio || _audio.paused)) _start();
+        if (_get()) { _startWatchdog(); if (!_audio || _audio.paused) _tryPlay(); }
     }, 1800);
 })();
 
