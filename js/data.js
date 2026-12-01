@@ -60,6 +60,11 @@
         +       '<div class="dm-row-info"><div class="dm-row-title">后台消息推送</div><div class="dm-row-desc" id="notif-status-text">收到新消息时弹出提醒</div></div>'
         +       '<label class="dm-toggle-pill"><input type="checkbox" id="notif-permission-toggle" onchange="handleNotifToggle(this)"><span class="dm-toggle-slider"></span></label>'
         +     '</div>'
+        +     '<div class="dm-row-item" id="notif-test-row" style="cursor:pointer" onclick="window._testSystemNotification && window._testSystemNotification()">'
+        +       '<div class="dm-row-icon amber"><i class="fas fa-paper-plane"></i></div>'
+        +       '<div class="dm-row-info"><div class="dm-row-title">发送测试通知</div><div class="dm-row-desc">检测权限、Service Worker 与发送结果</div></div>'
+        +       '<button class="dm-nav-btn"><i class="fas fa-chevron-right"></i></button>'
+        +     '</div>'
         +     '<div class="dm-row-item" id="replay-tutorial-btn-row" style="cursor:pointer">'
         +       '<div class="dm-row-icon slate"><i class="fas fa-compass"></i></div>'
         +       '<div class="dm-row-info"><div class="dm-row-title">重放新手引导</div><div class="dm-row-desc">重新播放功能介绍教程</div></div>'
@@ -542,13 +547,74 @@ window.__showSystemNotification = function(title, options) {
             }
         } catch(e) {}
     }
-    if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
-        navigator.serviceWorker.ready.then(function(reg) {
-            return reg.showNotification(title, options);
-        }).catch(fallback);
-    } else {
-        fallback();
+    if (!('serviceWorker' in navigator)) { fallback(); return; }
+    var regPromise = navigator.serviceWorker.getRegistration
+        ? navigator.serviceWorker.getRegistration()
+        : Promise.resolve(null);
+    regPromise.then(function(reg) {
+        if (reg && reg.showNotification) return reg.showNotification(title, options);
+        return navigator.serviceWorker.ready.then(function(r) {
+            return r.showNotification(title, options);
+        });
+    }).catch(fallback);
+};
+
+/* 测试/诊断：一次性检查权限、SW 状态和实际发送结果 */
+window._testSystemNotification = function() {
+    var statusEl = document.getElementById('notif-status-text');
+    function setStatus(t) { if (statusEl) statusEl.textContent = t; }
+    function toast(t, type) {
+        if (typeof showNotification === 'function') showNotification(t, type || 'info', 5000);
     }
+
+    if (!('Notification' in window)) {
+        setStatus('❌ 此浏览器不支持通知');
+        toast('此浏览器不支持通知', 'error');
+        return;
+    }
+    var perm = Notification.permission;
+    var swOk = ('serviceWorker' in navigator);
+    setStatus('检测中… 权限=' + perm + ' / SW=' + (swOk ? '支持' : '不支持'));
+
+    if (perm !== 'granted') {
+        setStatus('❌ 通知权限未开启（' + perm + '），请先打开右侧开关并允许权限');
+        toast('通知权限未开启：' + perm, 'error');
+        return;
+    }
+    if (!swOk) {
+        setStatus('❌ 浏览器不支持 Service Worker，无法发送系统通知');
+        toast('浏览器不支持 Service Worker', 'error');
+        return;
+    }
+
+    var finished = false;
+    var timer = setTimeout(function() {
+        if (finished) return;
+        finished = true;
+        setStatus('⚠️ 超时：Service Worker 未就绪，通知无法发送');
+        toast('Service Worker 未就绪，通知发送超时', 'error');
+    }, 8000);
+
+    navigator.serviceWorker.ready.then(function(reg) {
+        return reg.showNotification('传讯测试通知', {
+            body: '看到这条说明系统通知正常',
+            icon: 'icons/icon-192.png',
+            tag: 'notif-test'
+        });
+    }).then(function() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        setStatus('✅ 已发送（权限=' + perm + '）— 若仍看不到，请检查手机设置里 Edge 的通知渠道');
+        toast('测试通知已发送，若没看到请检查系统通知设置', 'success');
+    }).catch(function(err) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        var name = (err && err.name) ? err.name : '错误';
+        setStatus('❌ 发送失败：' + name + '（权限=' + perm + '）');
+        toast('发送失败：' + name, 'error');
+    });
 };
 
 window._sendPartnerNotification = function(title, body, opts) {

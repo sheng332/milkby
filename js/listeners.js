@@ -2399,6 +2399,24 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
     let searchTerm = '';
     let isSearchVisible = false;
 
+    /* 支持直接填网易云歌曲 ID 或歌曲链接，自动换成可直接播放的地址 */
+    function normalizeSongUrl(input) {
+        let raw = (input || '').trim();
+        if (!raw) return '';
+        if (/^\d+$/.test(raw)) {
+            return 'https://music.163.com/song/media/outer/url?id=' + raw + '.mp3';
+        }
+        if (/music\.163\.com/i.test(raw)) {
+            const m = raw.match(/[?&#]id=(\d+)/);
+            if (m) return 'https://music.163.com/song/media/outer/url?id=' + m[1] + '.mp3';
+        }
+        /* 站内是 https，http 的外链会被浏览器拦截 */
+        if (/^http:\/\/music\.163\.com/i.test(raw)) {
+            raw = raw.replace(/^http:\/\//i, 'https://');
+        }
+        return raw;
+    }
+
     function loadSong(index) {
         if (songs.length === 0) return;
         if (index >= songs.length) index = 0;
@@ -2408,7 +2426,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         document.getElementById('music-title').innerText = song.title;
         document.getElementById('music-subtitle').innerText = song.sub;
         
-        if (song.url) audio.src = song.url;
+        if (song.url) audio.src = normalizeSongUrl(song.url);
         updatePlaylistHighlight();
     }
 
@@ -2713,10 +2731,14 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
     confirmAddSongBtn.addEventListener('click', () => {
         const title = newSongTitle.value.trim();
         const sub = newSongSub.value.trim();
-        const url = newSongUrl.value.trim();
+        const url = normalizeSongUrl(newSongUrl.value);
 
         if (!title || !url) {
             showNotification('歌名和链接不能为空', 'error');
+            return;
+        }
+        if (!/^(https?:|blob:|data:)/i.test(url)) {
+            showNotification('链接格式不对：请填网易云歌曲 ID、歌曲链接或音频地址', 'error');
             return;
         }
 
