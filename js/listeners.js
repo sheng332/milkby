@@ -2253,6 +2253,59 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
         }
     });
 
+    /* ---------- 对外暴露的音乐控制钩子（供「一起听歌」等功能调用） ---------- */
+    const songInfo = (i) => {
+        const s = songs[i];
+        if (!s) return null;
+        return { index: i, title: s.title || '未知歌曲', sub: s.sub || '', pic: s.pic || null };
+    };
+    window._musicCount      = () => songs.length;
+    window._musicIsPlaying  = () => isPlaying;
+    window._musicCurrent    = () => songInfo(currentIndex);
+    window._musicRandomSong = () => songs.length ? songInfo(Math.floor(Math.random() * songs.length)) : null;
+    window._musicEnsureVisible = () => {
+        settings.musicPlayerEnabled = true;
+        if (typeof throttledSaveData === 'function') throttledSaveData();
+        player.classList.add('visible');
+    };
+    window._musicPlayIndex = (i) => {
+        if (!songs.length) return null;
+        if (!(i >= 0 && i < songs.length)) i = 0;
+        currentIndex = i;
+        loadSong(currentIndex);
+        const p = audio.play();
+        if (p && p.catch) p.catch(err => {
+            console.error(err);
+            showNotification('播放失败，请检查网络或链接是否有效', 'error');
+        });
+        isPlaying = true;
+        document.getElementById('icon-play').style.display = 'none';
+        document.getElementById('icon-pause').style.display = 'block';
+        player.classList.add('playing');
+        return songInfo(currentIndex);
+    };
+    window._musicResume = () => {
+        if (!songs.length) return;
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => {});
+        isPlaying = true;
+        document.getElementById('icon-play').style.display = 'none';
+        document.getElementById('icon-pause').style.display = 'block';
+        player.classList.add('playing');
+    };
+    window._musicPause = () => {
+        if (!isPlaying) return;
+        audio.pause();
+        isPlaying = false;
+        document.getElementById('icon-play').style.display = 'block';
+        document.getElementById('icon-pause').style.display = 'none';
+        player.classList.remove('playing');
+    };
+    window._musicCover = () => {
+        const m = /^url\(["']?(.*?)["']?\)$/.exec(vinylRecord.style.backgroundImage || '');
+        return m ? m[1] : null;
+    };
+
     loadSong(0);
     renderPlaylist();
     setupDrag();

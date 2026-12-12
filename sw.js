@@ -1,5 +1,5 @@
 /* 传讯 PWA Service Worker —— 让站点可安装并支持离线访问 */
-const CACHE_VERSION = 'milkby-v5';
+const CACHE_VERSION = 'milkby-v6';
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 
 /* 核心资源：安装时预缓存 */
@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   './js/features/theme-editor.js',
   './js/features/group-chat.js',
   './js/features/call.js',
+  './js/features/listen-together.js',
   './js/games.js',
   './js/features.js',
   './js/data.js',
