@@ -1532,767 +1532,10 @@ if (sessionId === currentSessionId) {
         });
 
         const initMusicPlayer = async () => {
-    const latestSystemSongs = [
-  {
-    "title": "ANSWER",
-    "sub": "들리니 I'm callin' you",
-    "url": "https://files.catbox.moe/hzpr94.mp3"
-  },
-  {
-    "title": "All I Have Is Love",
-    "sub": "Feel the beating of my heart",
-    "url": "http://music.163.com/song/media/outer/url?id=1940368.mp3"
-  },
-  {
-    "title": "第三个吻痕",
-    "sub": "非要做 贪心的坏人",
-    "url": "https://img.heliar.top/file/1773902740144_下载您的文件_—_Convertio_1425997963.mp3"
-  },
-  {
-    "title": "小半",
-    "sub": "我的心借了你的光是明是暗",
-    "url": "https://img.heliar.top/file/1772964128402_陈粒_-_小半.mp3"
-  },
-  {
-    "title": "当你",
-    "sub": "好喜欢你 知不知道",
-    "url": "https://img.heliar.top/file/1772964503074_林俊杰_-_当你.mp3"
-  },
-  {
-    "title": "恶作剧",
-    "sub": "我想我会开始想念你",
-    "url": "https://img.heliar.top/file/1772965264360_林依晨_-_恶作剧.mp3"
-  },
-  {
-    "title": "孤单北半球",
-    "sub": "想念不会偷懒 我的梦通通给你保管",
-    "url": "https://img.heliar.top/file/1772963472128_林依晨_-_孤单北半球.mp3"
-  },
-  {
-    "title": "_Dear_D__",
-    "sub": "好想好想在一起",
-    "url": "https://img.heliar.top/file/1772970137585_项睿娴_-_Dear_D__亲爱的告诉你_.mp3"
-  },
-  {
-    "title": "初雪",
-    "sub": "바보 같은 난 아무 말 못해",
-    "url": "https://img.heliar.top/file/1773547905373_%EC%B2%AB_%EB%88%88__%E5%88%9D%E9%9B%AA_.m4a"
-  },
-  {
-    "title": "My Love Mine All Mine",
-    "sub": "But my love mine all mine",
-    "url": "https://img.heliar.top/file/1773547910084_My_Love_Mine_All_Mine.m4a"
-  },
-  {
-    "title": "Solitude",
-    "sub": "Can't you be here accompany my solitude Baby",
-    "url": "https://img.heliar.top/file/1773547910130_solitude.m4a"
-  },
-  {
-    "title": "恋人",
-    "sub": "回忆里充满着罗曼蒂克的幻想",
-    "url": "https://img.heliar.top/file/1773544800453_%E6%81%8B%E4%BA%BA.m4a"
-  },
-  {
-    "title": "First Snow",
-    "sub": "君だけが好きで ずっ好きで",
-    "url": "https://img.heliar.top/file/1773543103115_first_snow.mp3.m4a"
-  },
-  {
-    "title": "我走以后",
-    "sub": "----",
-    "url": "http://music.163.com/song/media/outer/url?id=3347121761.mp3"
-  },
-  {
-    "title": "偏爱",
-    "sub": "等你的依赖 对你的偏爱",
-    "url": "https://music.163.com/song/media/outer/url?id=5238992.mp3"
-  },
-  {
-    "title": "A Faint Glow Of Life",
-    "sub": "你让我振作起来使我的世界熠熠生辉",
-    "url": "https://music.163.com/song/media/outer/url?id=2065544118.mp3"
-  },
-  {
-    "title": "MoNo",
-    "sub": "----",
-    "url": "https://music.163.com/song/media/outer/url?id=1845553824.mp3"
-  },
-  {
-    "title": "Half Blood Angel",
-    "sub": "我存在的意义难道是 在这糟糕的世界腐烂",
-    "url": "https://music.163.com/song/media/outer/url?id=2635248857.mp3"
-  },
-  {
-    "title": "红颜",
-    "sub": "这一世英名我不要 只求换来红颜一笑",
-    "url": "https://img.heliar.top/file/1772752066038_红颜.mp3"
-  },
-  {
-    "title": "永远永远",
-    "sub": "你爱过我就已足够 就算到了最后爱已搁浅",
-    "url": "https://files.catbox.moe/2lcm70.mp3"
-  },
-  {
-    "title": "虚拟",
-    "sub": "你是我朝夕相伴触手可及的虚拟",
-    "url": "https://files.catbox.moe/6s65mp.mp3"
-  },
-  {
-    "title": "多远都要在一起",
-    "sub": "爱能克服远距离",
-    "url": "https://files.catbox.moe/06k9ra.mp3"
-  },
-  {
-    "title": "永不失联的爱",
-    "sub": "这一辈子都不想失联的爱",
-    "url": "https://files.catbox.moe/uvucav.mp3"
-  },
-  {
-    "title": "稳稳的幸福",
-    "sub": "这是我想要的幸福",
-    "url": "https://files.catbox.moe/inb22a.mp3"
-  },
-  {
-    "title": "有我呢",
-    "sub": "我会让你习惯 多一个人陪伴",
-    "url": "https://files.catbox.moe/hrazjt"
-  },
-  {
-    "title": "一千零一夜",
-    "sub": "梦里能到达的地方啊 有一天脚步也能到达",
-    "url": "https://files.catbox.moe/syfuon.mp3"
-  },
-  {
-    "title": "月亮与六便士",
-    "sub": "我的世界由你建立 因你崩塌",
-    "url": "https://files.catbox.moe/98quqc.mp3"
-  },
-  {
-    "title": "次元恋人",
-    "sub": "约好了隔着次元也吻住泪眼",
-    "url": "https://files.catbox.moe/5u5dy0.mp3"
-  },
-  {
-    "title": "阳光下的星星",
-    "sub": "如果爱上你只是一个梦境",
-    "url": "https://files.catbox.moe/dxgqsk.mp3"
-  },
-  {
-    "title": "周边",
-    "sub": "灵魂里空缺的那段",
-    "url": "https://files.catbox.moe/a7k5wd.mp3"
-  },
-  {
-    "title": "恋爱ing",
-    "sub": "让我重新认识L O V E",
-    "url": "https://files.catbox.moe/94slcd.mp3"
-  },
-  {
-    "title": "一点一滴",
-    "sub": "你让爱一点一滴汇成河",
-    "url": "https://files.catbox.moe/958qzg.mp3"
-  },
-  {
-    "title": "关键词",
-    "sub": "让我见识爱情可以慷慨又自私",
-    "url": "https://files.catbox.moe/9yl5ic.mp3"
-  },
-  {
-    "title": "想见你想见你想见你",
-    "sub": "穿越了千个万个时间线里人海里相依",
-    "url": "https://files.catbox.moe/co58d7.mp3"
-  },
-  {
-    "title": "star crossing night",
-    "sub": "这里没有你",
-    "url": "https://files.catbox.moe/i3f86b.mp3"
-  },
-  {
-    "title": "sea temple",
-    "sub": "If we have each other",
-    "url": "https://files.catbox.moe/c57gxs.mp3"
-  },
-  {
-    "title": "我想要占据你",
-    "sub": "占据你的⼀切且无可厚非",
-    "url": "https://files.catbox.moe/1fp6eg.mp3"
-  },
-  {
-    "title": "特别的人",
-    "sub": "我们是对方特别的人",
-    "url": "https://files.catbox.moe/a0n0l7.mp3"
-  },
-  {
-    "title": "麦恩莉",
-    "sub": "在广阔寂寞漩涡解脱",
-    "url": "https://files.catbox.moe/2inae2.mp3"
-  },
-  {
-    "title": "会呼吸的痛",
-    "sub": "想念是会呼吸的痛",
-    "url": "https://files.catbox.moe/0uhmxr.mp3"
-  },
-  {
-    "title": "一生的爱",
-    "sub": "我只想要给你我一生的爱",
-    "url": "https://files.catbox.moe/f0e93c.mp3"
-  },
-  {
-    "title": "身骑白马",
-    "sub": "追赶要我爱的不保留",
-    "url": "https://files.catbox.moe/iywfe2.mp3"
-  },
-  {
-    "title": "爱情讯息",
-    "sub": "想念变成空气在叹息",
-    "url": "https://files.catbox.moe/4dl0t2.mp3"
-  },
-  {
-    "title": "你在 不在",
-    "sub": "你在我心里面 陪我失眠",
-    "url": "https://files.catbox.moe/povyqa.mp3"
-  },
-  {
-    "title": "你是我的风景",
-    "sub": "爱让悬崖变平地",
-    "url": "https://files.catbox.moe/fnwtf8.mp3"
-  },
-  {
-    "title": "life with u",
-    "sub": "Now I know that you're the one",
-    "url": "https://files.catbox.moe/zqfxvd.mp3"
-  },
-  {
-    "title": "勾指起誓",
-    "sub": "你是理所当然的奇迹",
-    "url": "https://files.catbox.moe/4spgo5.mp3"
-  },
-  {
-    "title": "牵一半",
-    "sub": "你的存在是我唯一依赖",
-    "url": "https://files.catbox.moe/bk21gu.mp3"
-  },
-  {
-    "title": "rove",
-    "sub": "Oh we are in the War of Love on Rove",
-    "url": "https://files.catbox.moe/sfwsuk.mp3"
-  },
-  {
-    "title": "唯一",
-    "sub": "我真的爱你 句句不轻易",
-    "url": "https://files.catbox.moe/69g4fe.mp3"
-  },
-  {
-    "title": "致爱 Your Song",
-    "sub": "我只想每个落日 身边都有你",
-    "url": "https://files.catbox.moe/01bmnf.mp3"
-  },
-  {
-    "title": "一首想不通的古风",
-    "sub": "画地为牢 画命为符 铸成下一世坚守",
-    "url": "https://files.catbox.moe/9b4lh7.mp3"
-  },
-  {
-    "title": "茉莉雨",
-    "sub": "琴声里愁几许关于你",
-    "url": "https://files.catbox.moe/7ml83u.mp3"
-  },
-  {
-    "title": "怎么唱情歌",
-    "sub": "海 变的苦涩 灼伤一片温柔",
-    "url": "https://files.catbox.moe/isqax9.mp3"
-  },
-  {
-    "title": "岸边客",
-    "sub": "你回来我心未改 你不在我还等待",
-    "url": "https://files.catbox.moe/9oud6s.mp3"
-  },
-  {
-    "title": "江南雪",
-    "sub": "相思再无药解 从此万般风月都是我心结",
-    "url": "https://files.catbox.moe/hhjwek.mp3"
-  },
-  {
-    "title": "不死之身",
-    "sub": "我仍爱你爱得不知天高地厚",
-    "url": "https://files.catbox.moe/g960ev.mp3"
-  },
-  {
-    "title": "我们的明天",
-    "sub": "爱从不曾保留 才勇敢了我",
-    "url": "https://files.catbox.moe/a3yjvv.mp3"
-  },
-  {
-    "title": "难解",
-    "sub": "点炷高香敬予神明 被人嘲笑矢志不渝",
-    "url": "https://files.catbox.moe/1u8m3r.mp3"
-  },
-  {
-    "title": "最好的我 & 50 Feet",
-    "sub": "试着伸手 却连你的影子我都无法靠近",
-    "url": "https://files.catbox.moe/clsiyi.mp3"
-  },
-  {
-    "title": "同手同脚",
-    "sub": "也是存在在这个世界 唯一的唯一",
-    "url": "https://files.catbox.moe/b8hss3.mp3"
-  },
-  {
-    "title": "同花顺",
-    "sub": "只要肯爱得深 是不是就有这可能",
-    "url": "https://files.catbox.moe/28mw5d.mp3"
-  },
-  {
-    "title": "轻舞",
-    "sub": "轻舞吧 过往如裙纱",
-    "url": "https://files.catbox.moe/8n9lhi.mp3"
-  },
-  {
-    "title": "绝对占有 相对自由",
-    "sub": "赞美你包容你都是我的使命",
-    "url": "https://files.catbox.moe/zi4gxo.mp3"
-  },
-  {
-    "title": "千万次想象",
-    "sub": "我千万次想象 千万次模仿 思念的形状",
-    "url": "https://files.catbox.moe/4jtex8.mp3"
-  },
-  {
-    "title": "辞家千里",
-    "sub": "穿过无人问津去见山海万顷",
-    "url": "https://files.catbox.moe/2quy44.mp3"
-  },
-  {
-    "title": "Ryukyuvania",
-    "sub": "----",
-    "url": "https://files.catbox.moe/utmbqp.mp3"
-  },
-  {
-    "title": "沦陷",
-    "sub": "圈它在黑暗中逃不出的梦魇",
-    "url": "https://files.catbox.moe/0bhl3i.mp3"
-  },
-  {
-    "title": "晚枫歌",
-    "sub": "你又怎知我从未放手",
-    "url": "https://files.catbox.moe/xhwrwy.mp3"
-  },
-  {
-    "title": "I Need U",
-    "sub": "I need you girl",
-    "url": "https://files.catbox.moe/v1k4h8.mp3"
-  },
-  {
-    "title": "若梦",
-    "sub": "日升月落 此生依旧难舍",
-    "url": "https://files.catbox.moe/6uysqy.mp3"
-  },
-  {
-    "title": "爱人",
-    "sub": "可是恨的人没死成 爱的人没可能",
-    "url": "https://files.catbox.moe/wtbdxe.mp3"
-  },
-  {
-    "title": "星河叹",
-    "sub": "我盼孤身纵马 笛声漫天 四海任我游",
-    "url": "https://files.catbox.moe/de7g2m.mp3"
-  },
-  {
-    "title": "爱殇",
-    "sub": "假欢畅 又何妨 无人共享",
-    "url": "https://files.catbox.moe/or2hm7.mp3"
-  },
-  {
-    "title": "Una mattina",
-    "sub": "----",
-    "url": "https://files.catbox.moe/nf8o90.mp3"
-  },
-  {
-    "title": "顺其自然",
-    "sub": "You light up my heart",
-    "url": "https://files.catbox.moe/na01cn.mp3"
-  },
-  {
-    "title": "初见",
-    "sub": "若如初见 为谁而归",
-    "url": "https://files.catbox.moe/bumolx.mp3"
-  },
-  {
-    "title": "我好像在哪见过你",
-    "sub": "人们把难言的爱都埋入土壤里",
-    "url": "https://files.catbox.moe/vcidpc.mp3"
-  },
-  {
-    "title": "别回头",
-    "sub": "爱是年少时不堪其重 渗透灵魂的一阵剧痛",
-    "url": "https://files.catbox.moe/h1hwo5.mp3"
-  },
-  {
-    "title": "大鱼",
-    "sub": "怕你飞远去 怕你离我而去",
-    "url": "https://files.catbox.moe/jlcvkg.mp3"
-  },
-  {
-    "title": "人鱼的眼泪",
-    "sub": "Baby Don't cry",
-    "url": "https://files.catbox.moe/40fm4j.mp3"
-  },
-  {
-    "title": "九张机",
-    "sub": "我愿化作望断天涯那一方青石",
-    "url": "https://files.catbox.moe/hql6w5.mp3"
-  },
-  {
-    "title": "梦幻诛仙",
-    "sub": "来世若再会还与你双双对对",
-    "url": "https://files.catbox.moe/r6btwp.mp3"
-  },
-  {
-    "title": "寻常歌",
-    "sub": "所幸不过是 寻常人间事",
-    "url": "https://files.catbox.moe/ntcqvr.mp3"
-  },
-  {
-    "title": "公示情书",
-    "sub": "有种微妙确定的幸福 叫对方正在输入",
-    "url": "https://files.catbox.moe/rptwer.mp3"
-  },
-  {
-    "title": "现在那边是几点",
-    "sub": "请问你现在那边是几点 会不会还放有我的照片",
-    "url": "https://files.catbox.moe/icv2aa.mp3"
-  },
-  {
-    "title": "情人",
-    "sub": "气氛开始升温 危险又迷人",
-    "url": "https://files.catbox.moe/iqairg.mp3"
-  },
-  {
-    "title": "怜悯",
-    "sub": "我要带着爱意着恨你",
-    "url": "https://files.catbox.moe/242a1h.mp3"
-  },
-  {
-    "title": "疑心病",
-    "sub": "你终于说出口你对我感情也很重",
-    "url": "https://files.catbox.moe/jc1umm.mp3"
-  },
-  {
-    "title": "诀爱",
-    "sub": "若灵魂相结在天地之间",
-    "url": "https://files.catbox.moe/quqaws.mp3"
-  },
-  {
-    "title": "彼岸",
-    "sub": "她捧起镜花水月 一刹那湮灭",
-    "url": "https://files.catbox.moe/zxepep.mp3"
-  },
-  {
-    "title": "问情",
-    "sub": "当爱恨如潮生多残忍",
-    "url": "https://files.catbox.moe/erds0n.mp3"
-  },
-  {
-    "title": "同进退",
-    "sub": "我会牵着你手同进退 佛前立誓不后悔",
-    "url": "https://files.catbox.moe/vb6chf.mp3"
-  },
-  {
-    "title": "招摇",
-    "sub": "一句此生不换",
-    "url": "https://files.catbox.moe/oc86ih.mp3"
-  },
-  {
-    "title": "你要的全拿走",
-    "sub": "好聚好散听着也楚楚可怜",
-    "url": "https://files.catbox.moe/pegwqb.mp3"
-  },
-  {
-    "title": "云裳羽衣曲",
-    "sub": "故事鲜艳而缘分却太浅",
-    "url": "https://files.catbox.moe/memi6v.aac"
-  },
-  {
-    "title": "大梦归离",
-    "sub": "终于听风儿说 知道你在哪里",
-    "url": "https://files.catbox.moe/5z67vs.mp3"
-  },
-  {
-    "title": "偏向",
-    "sub": "为何会两败俱伤",
-    "url": "https://files.catbox.moe/i37f39.mp3"
-  },
-  {
-    "title": "Love me like you do",
-    "sub": "You're the only thing I wanna touch",
-    "url": "https://files.catbox.moe/arym0i.mp3"
-  },
-  {
-    "title": "Not snow,but U",
-    "sub": "我期待的不是雪而是有你的冬天",
-    "url": "https://files.catbox.moe/6rk4gw.mp3"
-  },
-  {
-    "title": "The Evergreen",
-    "sub": "我恍然明了我所需的一切已尽数摆在眼前",
-    "url": "https://files.catbox.moe/ca3rim.mp3"
-  },
-  {
-    "title": "冥河螺旋",
-    "sub": "我如此希望 我伴你左右",
-    "url": "https://files.catbox.moe/xtj8db.mp3"
-  },
-  {
-    "title": "熄灭",
-    "sub": "你总问我在一起会不会感到厌倦",
-    "url": "https://files.catbox.moe/wnzxou.mp3"
-  },
-  {
-    "title": "爱人错过",
-    "sub": "我肯定在几百年前就说过爱你",
-    "url": "https://files.catbox.moe/q2nx16.mp3"
-  },
-  {
-    "title": "我想念",
-    "sub": "我想念你说过的那种永远",
-    "url": "https://files.catbox.moe/3qxads.mp3"
-  },
-  {
-    "title": "此生不换",
-    "sub": "再有一万年深情也不变",
-    "url": "https://files.catbox.moe/72ik88.mp3"
-  },
-  {
-    "title": "鳥の詩",
-    "sub": "----",
-    "url": "https://files.catbox.moe/966u00.mp3"
-  },
-  {
-    "title": "24/7,365",
-    "sub": "Give you my name if you wanted to",
-    "url": "https://files.catbox.moe/8bncbu.mp3"
-  },
-  {
-    "title": "2017,你",
-    "sub": "谁也不知道那满载的心 正一步一步跟随你的指引",
-    "url": "https://files.catbox.moe/yzo0f8.mp3"
-  },
-  {
-    "title": "Erica",
-    "sub": "우린 절대로 멀어지지말자",
-    "url": "https://files.catbox.moe/soz77u.mp3"
-  },
-  {
-    "title": "Forest Mixtape",
-    "sub": "----",
-    "url": "https://files.catbox.moe/qvu87r.mp3"
-  },
-  {
-    "title": "If You Love Me",
-    "sub": "내 가슴 한켠에 그대를 쓰고",
-    "url": "https://files.catbox.moe/nktyqi.mp3"
-  },
-  {
-    "title": "Perfect Version Of Me",
-    "sub": "But you can't love me without loving yourself",
-    "url": "https://files.catbox.moe/8t4oca.mp3"
-  },
-  {
-    "title": "爱人错过",
-    "sub": "我肯定在几百年前就说过爱你",
-    "url": "https://files.catbox.moe/quoufu.mp3"
-  },
-  {
-    "title": "超感",
-    "sub": "就让我成为你的枪 只为你一个人上膛",
-    "url": "https://files.catbox.moe/1es15e.mp3"
-  },
-  {
-    "title": "春日小径花园",
-    "sub": "----",
-    "url": "https://files.catbox.moe/bujm9x.mp3"
-  },
-  {
-    "title": "当遇见你",
-    "sub": "这一秒 像蜜一般的味道 是你给我的讯号",
-    "url": "https://files.catbox.moe/ultuhw.mp3"
-  },
-  {
-    "title": "读心术",
-    "sub": "束一个马尾 束起所有伤悲",
-    "url": "https://files.catbox.moe/mees4p.mp3"
-  },
-  {
-    "title": "朵朵",
-    "sub": "墙角开了一朵小花 没人管他自己长大",
-    "url": "https://files.catbox.moe/uk1rzh.mp3"
-  },
-  {
-    "title": "给你一瓶魔法药水",
-    "sub": "我们一起去太空旅行",
-    "url": "https://files.catbox.moe/j5grzr.aac"
-  },
-  {
-    "title": "好事要发生",
-    "sub": "阳光撞怀中 有好事要发生 我如一道绚烂的红",
-    "url": "https://files.catbox.moe/63p0x7.mp3"
-  },
-  {
-    "title": "驾鹤西去",
-    "sub": "浮生苦闷有太多 我总爱做极乐的美梦",
-    "url": "https://files.catbox.moe/9l0uva.mp3"
-  },
-  {
-    "title": "浆果",
-    "sub": "A piece of heart he flies out when she's gone",
-    "url": "https://files.catbox.moe/l0gpmk.mp3"
-  },
-  {
-    "title": "君莫离",
-    "sub": "愿君莫离 朝暮两相依",
-    "url": "https://files.catbox.moe/gy3bi9.mp3"
-  },
-  {
-    "title": "路过人间",
-    "sub": "相遇离别 贪嗔爱痴怨",
-    "url": "https://files.catbox.moe/9o5udi.mp3"
-  },
-  {
-    "title": "没关系",
-    "sub": "空气像青苹果公车开满花朵",
-    "url": "https://files.catbox.moe/iv8i2j.mp3"
-  },
-  {
-    "title": "你说爱情啊",
-    "sub": "满载故事盛开的花 我翻越山海送给你啊",
-    "url": "https://files.catbox.moe/b398la.aac"
-  },
-  {
-    "title": "失眠",
-    "sub": "尝试过爱恋 尝试过缠绵",
-    "url": "https://files.catbox.moe/m6j0s1.mp3"
-  },
-  {
-    "title": "十二月的奇迹",
-    "sub": "我望眼欲穿看我看不到的你",
-    "url": "https://files.catbox.moe/fkjyuk.aac"
-  },
-  {
-    "title": "叹云兮",
-    "sub": "别怨我不在身边 记住 我会在你的心里面",
-    "url": "https://files.catbox.moe/24q2xu.aac"
-  },
-  {
-    "title": "天外来物",
-    "sub": "你在世俗里的名字不重要了",
-    "url": "https://files.catbox.moe/brd7c5.mp3"
-  },
-  {
-    "title": "我用什么把你留住",
-    "sub": "恍然抬头 梦却醒了",
-    "url": "https://files.catbox.moe/f86tc1.mp3"
-  },
-  {
-    "title": "喜欢你",
-    "sub": "车窗上的雾气 仿佛是你的爱在呼吸",
-    "url": "https://files.catbox.moe/11vacs.mp3"
-  },
-  {
-    "title": "锈",
-    "sub": "给你的情诗生了锈 我也变成新和旧",
-    "url": "https://files.catbox.moe/qpxik8.mp3"
-  },
-  {
-    "title": "用尽我的一切奔向你",
-    "sub": "如果这世界复杂 虚假 喧哗",
-    "url": "https://files.catbox.moe/1tlog4.mp3"
-  },
-  {
-    "title": "种果无果",
-    "sub": "你是我亲手种下的 栽满了爱意的",
-    "url": "https://files.catbox.moe/2k1nmo.mp3"
-  },
-  {
-    "title": "珠玉",
-    "sub": "每想到一些 天地都容纳不下的说法",
-    "url": "https://files.catbox.moe/kyajap.mp3"
-  },
-  {
-    "title": "迷人的危险",
-    "sub": "为什么爱会让人变残缺",
-    "url": "https://files.catbox.moe/a3iann.aac"
-  },
-  {
-    "title": "母神傩",
-    "sub": "翻滚出七情六欲 和喜怒哀乐",
-    "url": "https://files.catbox.moe/6n36qs.mp3"
-  },
-  {
-    "title": "Soundtrack for Your Backseat",
-    "sub": "My love is heavy with dope",
-    "url": "https://files.catbox.moe/3elexm.mp3"
-  },
-  {
-    "title": "Funny Love",
-    "sub": "You treat me right and make me find",
-    "url": "https://files.catbox.moe/bm63nl.mp3"
-  },
-  {
-    "title": "剩下的盛夏",
-    "sub": "我们说过要永远在对方身边",
-    "url": "https://files.catbox.moe/x6afqu.mp3"
-  },
-  {
-    "title": "BACK SEAT",
-    "sub": "어떤 것도 우릴 멈출 순 없어",
-    "url": "https://files.catbox.moe/qg59ox.mp3"
-  },
-  {
-    "title": "눈, 코, 입",
-    "sub": "널 보낼 수 없는 나의 욕심이",
-    "url": "https://files.catbox.moe/puq3bz.aac"
-  },
-  {
-    "title": "生物钟",
-    "sub": "----",
-    "url": "https://files.catbox.moe/37g4kw.mp3"
-  },
-  {
-    "title": "味道",
-    "sub": "你是我眼里最美的花朵",
-    "url": "https://files.catbox.moe/964spg.mp3"
-  },
-  {
-    "title": "记忆中的你",
-    "sub": "----",
-    "url": "https://files.catbox.moe/rfoi2l.mp3"
-  },
-  {
-    "title": "我们俩",
-    "sub": "你在左边，我紧靠右",
-    "url": "https://files.catbox.moe/u8521d.aac"
-  },
-  {
-    "title": "蓝色雨",
-    "sub": "我爱你真的爱你",
-    "url": "https://files.catbox.moe/4d4hx2.mp3"
-  },
-  {
-    "title": "一笑倾城",
-    "sub": "想和你铺纸笔写余生的篇章",
-    "url": "https://files.catbox.moe/o3jk7p.aac"
-  },
-  {
-    "title": "真夜中のドア",
-    "sub": "まだ忘れず大事にしていた",
-    "url": "https://files.catbox.moe/utz24h.aac"
-  }
-];
-
     const uploadCoverBtn = document.getElementById('upload-cover-btn');
     const coverInput = document.getElementById('cover-input');
     const vinylRecord = document.getElementById('vinyl-record-visual');
+    let hasCustomCover = false;   /* 用户手动上传过封面时，不再被歌曲封面覆盖 */
 
     const applyPlayerCover = (base64Data) => {
         if (base64Data) {
@@ -2312,15 +1555,17 @@ if (sessionId === currentSessionId) {
 
 const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
 
-    localforage.getItem(APP_PREFIX + 'playerCover').then(cover => { if(cover) applyPlayerCover(cover); });
-    if (savedCover) applyPlayerCover(savedCover);
+    localforage.getItem(APP_PREFIX + 'playerCover').then(cover => { if(cover) { applyPlayerCover(cover); hasCustomCover = true; } });
+    if (savedCover) { applyPlayerCover(savedCover); hasCustomCover = true; }
 
     uploadCoverBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (vinylRecord.classList.contains('has-cover')) {
             if (confirm('想要重置回默认的【主题色黑胶】样式吗？\n\n• 点击【确定】恢复默认\n• 点击【取消】选择新图片')) {
                 localforage.removeItem(APP_PREFIX + 'playerCover');
+                hasCustomCover = false;
                 applyPlayerCover(null);
+                if (songs[currentIndex] && songs[currentIndex].pic) applyPlayerCover(songs[currentIndex].pic);
                 showNotification('已恢复默认黑胶样式', 'success');
                 return;
             }
@@ -2338,6 +1583,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         cropImageToSquare(file, 200).then(base64Data => {
             try {
                 localforage.setItem(APP_PREFIX + 'playerCover', base64Data);
+                hasCustomCover = true;
                 applyPlayerCover(base64Data);
                 showNotification('专辑封面设置成功！', 'success');
             } catch (err) {
@@ -2366,15 +1612,22 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
                     await localforage.setItem(APP_PREFIX + 'customSongs', songs);
                     safeRemoveItem(APP_PREFIX + 'customSongs');
                 } catch(e) {
-                    songs = [...latestSystemSongs];
+                    songs = [];
                 }
             } else {
-                songs = [...latestSystemSongs];
+                songs = [];
             }
         }
     } catch(e) {
         console.error('加载歌单失败，使用默认歌单', e);
-        songs = [...latestSystemSongs];
+        songs = [];
+    }
+
+    /* 一次性清理旧版本内置的预设歌曲，只保留用户自己添加/导入的歌 */
+    if (safeGetItem(APP_PREFIX + 'presetSongsCleared') !== '1') {
+        songs = songs.filter(s => s && s.isCustom);
+        try { await localforage.setItem(APP_PREFIX + 'customSongs', songs); } catch(e) {}
+        safeSetItem(APP_PREFIX + 'presetSongsCleared', '1');
     }
 
     const player = document.getElementById('player');
@@ -2418,7 +1671,12 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
     }
 
     function loadSong(index) {
-        if (songs.length === 0) return;
+        if (songs.length === 0) {
+            document.getElementById('music-title').innerText = '暂无歌曲';
+            document.getElementById('music-subtitle').innerText = '点右上角链接图标导入';
+            if (!hasCustomCover) applyPlayerCover(null);
+            return;
+        }
         if (index >= songs.length) index = 0;
         if (index < 0) index = songs.length - 1;
 
@@ -2427,6 +1685,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         document.getElementById('music-subtitle').innerText = song.sub;
         
         if (song.url) audio.src = normalizeSongUrl(song.url);
+        if (!hasCustomCover) applyPlayerCover(song.pic || null);
         updatePlaylistHighlight();
     }
 
@@ -2503,6 +1762,111 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         showModal(addSongModal);
     }
 
+    /* ---------- 链接批量导入（网易云 / QQ音乐） ---------- */
+    const METING_BASES = ['https://api.injahow.cn/meting/', 'https://api.qijieya.cn/meting/'];
+
+    function parseShareLinks(text) {
+        const result = [];
+        const seen = new Set();
+        const lines = String(text || '').split(/[\s,，;；、]+/).filter(Boolean);
+        lines.forEach(line => {
+            let m;
+            if ((m = line.match(/music\.163\.com\/(?:#\/)?song\?[^\s]*?id=(\d+)/)) ||
+                (m = line.match(/y\.music\.163\.com\/m\/song\?[^\s]*?id=(\d+)/))) {
+                if (!seen.has('n' + m[1])) { seen.add('n' + m[1]); result.push({ server: 'netease', id: m[1] }); }
+            } else if ((m = line.match(/songmid=([A-Za-z0-9]+)/)) ||
+                       (m = line.match(/songDetail\/([A-Za-z0-9]+)/))) {
+                if (!seen.has('t' + m[1])) { seen.add('t' + m[1]); result.push({ server: 'tencent', id: m[1] }); }
+            } else if (/^\d{4,}$/.test(line)) {
+                if (!seen.has('n' + line)) { seen.add('n' + line); result.push({ server: 'netease', id: line }); }
+            } else if (/^[A-Za-z0-9]{10,20}$/.test(line)) {
+                if (!seen.has('t' + line)) { seen.add('t' + line); result.push({ server: 'tencent', id: line }); }
+            } else if (/qishui\.douyin\.com|163cn\.tv/i.test(line)) {
+                result.push({ server: 'unsupported', id: line });
+            } else {
+                result.push({ server: 'unknown', id: line });
+            }
+        });
+        return result;
+    }
+
+    async function fetchSongMeta(server, id) {
+        for (const base of METING_BASES) {
+            try {
+                const res = await fetch(base + '?server=' + server + '&type=song&id=' + encodeURIComponent(id), { cache: 'no-store' });
+                if (!res.ok) continue;
+                const data = await res.json();
+                const item = Array.isArray(data) ? data[0] : null;
+                if (item && item.name && item.url) return item;
+            } catch (e) { /* 换下一个接口重试 */ }
+        }
+        return null;
+    }
+
+    function openBatchImport() {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;';
+        overlay.innerHTML = `
+            <div style="background:var(--secondary-bg);border-radius:16px;padding:18px;width:min(90vw,360px);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);">
+                <div style="font-weight:600;font-size:15px;">链接批量导入</div>
+                <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">粘贴网易云 / QQ音乐 的歌曲分享链接，一行一个，也支持纯歌曲 ID。<br>会自动识别歌名、歌手和封面。<br><span style="color:var(--accent-color);">汽水音乐的链接暂不支持（拿不到可播放地址）。</span></div>
+                <textarea id="_bi_text" style="height:130px;resize:vertical;padding:10px;border-radius:10px;border:1px solid var(--border-color);background:var(--primary-bg);color:var(--text-primary);font-size:12px;outline:none;" placeholder="https://music.163.com/song?id=1940368&#10;https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV"></textarea>
+                <div id="_bi_status" style="font-size:12px;color:var(--text-secondary);min-height:16px;"></div>
+                <div style="display:flex;gap:8px;">
+                    <button id="_bi_cancel" class="modal-btn modal-btn-secondary" style="flex:1;">取消</button>
+                    <button id="_bi_go" class="modal-btn modal-btn-primary" style="flex:1;">开始导入</button>
+                </div>
+            </div>`;
+        document.body.appendChild(overlay);
+
+        const close = () => overlay.remove();
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+        overlay.querySelector('#_bi_cancel').addEventListener('click', close);
+
+        const statusEl = overlay.querySelector('#_bi_status');
+        const goBtn = overlay.querySelector('#_bi_go');
+        const textEl = overlay.querySelector('#_bi_text');
+
+        goBtn.addEventListener('click', async () => {
+            const list = parseShareLinks(textEl.value);
+            if (list.length === 0) {
+                statusEl.textContent = '没有识别到有效链接';
+                return;
+            }
+            goBtn.disabled = true;
+            textEl.disabled = true;
+            const wasEmpty = songs.length === 0;
+            let ok = 0, fail = 0, skip = 0;
+
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                statusEl.textContent = '正在解析 ' + (i + 1) + '/' + list.length + '…';
+                if (item.server === 'unsupported' || item.server === 'unknown') { skip++; continue; }
+                const meta = await fetchSongMeta(item.server, item.id);
+                if (!meta) { fail++; continue; }
+                if (songs.some(s => s.url === meta.url)) { skip++; continue; }
+                songs.unshift({
+                    title: meta.name,
+                    sub: meta.artist || '未知歌手',
+                    url: meta.url,
+                    pic: meta.pic || '',
+                    isCustom: true
+                });
+                ok++;
+                await new Promise(r => setTimeout(r, 250));
+            }
+
+            savePlaylist();
+            renderPlaylist();
+            if (wasEmpty && songs.length > 0) loadSong(0);
+            statusEl.textContent = '完成：成功 ' + ok + ' 首' + (fail ? '，失败 ' + fail + ' 首' : '') + (skip ? '，跳过 ' + skip + ' 条' : '');
+            showNotification(ok > 0 ? '已导入 ' + ok + ' 首歌曲' : '没有导入成功，请检查链接', ok > 0 ? 'success' : 'error');
+            goBtn.disabled = false;
+            textEl.disabled = false;
+            if (ok > 0) setTimeout(close, 900);
+        });
+    }
+
     function renderPlaylist() {
         playlist.innerHTML = '';
 
@@ -2513,6 +1877,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
     <div class="pl-header-actions">
         <button class="pl-icon-btn" id="pl-manage-btn" title="歌单管理"><i class="fas fa-folder-open"></i></button>
         <button class="pl-icon-btn ${isSearchVisible ? 'active' : ''}" id="pl-search-toggle" title="搜索"><i class="fas fa-search"></i></button>
+        <button class="pl-icon-btn" id="pl-link-import-btn" title="链接批量导入"><i class="fas fa-link"></i></button>
         <button class="pl-icon-btn" id="pl-add-btn" title="添加歌曲"><i class="fas fa-plus"></i></button>
     </div>
     <input type="file" id="pl-import-input" accept=".json" style="display:none">
@@ -2545,6 +1910,10 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
             e.stopPropagation();
             openAddModal();
             newSongTitle.focus();
+        });
+        header.querySelector('#pl-link-import-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openBatchImport();
         });
         header.querySelector('#pl-manage-btn').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -2645,13 +2014,17 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
 
     function renderListContent(container) {
         container.innerHTML = '';
-        
+
+        const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
         const filteredSongs = songs.map((s, i) => ({...s, originalIndex: i}))
-                                   .filter(s => s.title.toLowerCase().includes(searchTerm) || 
-                                                s.sub.toLowerCase().includes(searchTerm));
+                                   .filter(s => (s.title || '').toLowerCase().includes(searchTerm) || 
+                                                (s.sub || '').toLowerCase().includes(searchTerm));
 
         if (filteredSongs.length === 0) {
-            container.innerHTML = `<div class="empty-search-result">未找到 "${searchTerm}" 相关歌曲</div>`;
+            container.innerHTML = songs.length === 0
+                ? '<div class="empty-search-result">歌单是空的，点右上角链接图标导入</div>'
+                : `<div class="empty-search-result">未找到 "${esc(searchTerm)}" 相关歌曲</div>`;
             return;
         }
 
@@ -2664,14 +2037,18 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
 
             const highlightText = (text, term) => {
                 if (!term) return text;
-                const regex = new RegExp(`(${term})`, 'gi');
+                const regex = new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
                 return text.replace(regex, '<span class="highlight">$1</span>');
             };
 
-            const displayTitle = highlightText(song.title, searchTerm);
-            const displaySub = highlightText(song.sub, searchTerm);
+            const displayTitle = highlightText(esc(song.title), searchTerm);
+            const displaySub = highlightText(esc(song.sub || ''), searchTerm);
+            const coverHtml = song.pic
+                ? `<img src="${esc(song.pic)}" loading="lazy" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:cover;flex:0 0 34px;">`
+                : '';
 
             div.innerHTML = `
+                ${coverHtml}
                 <div class="song-info">
                     <div class="song-title-row">${displayTitle}</div>
                     <div class="song-sub-row">${displaySub}</div>
