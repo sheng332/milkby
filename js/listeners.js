@@ -1773,32 +1773,37 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
             let m;
             if ((m = line.match(/music\.163\.com\/(?:#\/)?song\?[^\s]*?id=(\d+)/)) ||
                 (m = line.match(/y\.music\.163\.com\/m\/song\?[^\s]*?id=(\d+)/))) {
-                if (!seen.has('n' + m[1])) { seen.add('n' + m[1]); result.push({ server: 'netease', id: m[1] }); }
+                if (!seen.has('n' + m[1])) { seen.add('n' + m[1]); result.push({ server: 'netease', id: m[1], raw: line }); }
             } else if ((m = line.match(/songmid=([A-Za-z0-9]+)/)) ||
                        (m = line.match(/songDetail\/([A-Za-z0-9]+)/))) {
-                if (!seen.has('t' + m[1])) { seen.add('t' + m[1]); result.push({ server: 'tencent', id: m[1] }); }
+                if (!seen.has('t' + m[1])) { seen.add('t' + m[1]); result.push({ server: 'tencent', id: m[1], raw: line }); }
             } else if (/^\d{4,}$/.test(line)) {
-                if (!seen.has('n' + line)) { seen.add('n' + line); result.push({ server: 'netease', id: line }); }
+                if (!seen.has('n' + line)) { seen.add('n' + line); result.push({ server: 'netease', id: line, raw: line }); }
             } else if (/^[A-Za-z0-9]{10,20}$/.test(line)) {
-                if (!seen.has('t' + line)) { seen.add('t' + line); result.push({ server: 'tencent', id: line }); }
-            } else if (/qishui\.douyin\.com|163cn\.tv/i.test(line)) {
-                result.push({ server: 'unsupported', id: line });
-            } else {
-                result.push({ server: 'unknown', id: line });
+                if (!seen.has('t' + line)) { seen.add('t' + line); result.push({ server: 'tencent', id: line, raw: line }); }
+            } else if (/c6\.y\.qq\.com|u\.y\.qq\.com|qishui\.douyin\.com|163cn\.tv/i.test(line)) {
+                result.push({ server: 'unsupported', id: line, raw: line });
+            } else if (/^https?:\/\//i.test(line)) {
+                result.push({ server: 'unknown', id: line, raw: line });
             }
+            /* 其余纯文字（如“分享单曲《晴天》:”）直接忽略 */
         });
         return result;
     }
 
     async function fetchSongMeta(server, id) {
-        for (const base of METING_BASES) {
-            try {
-                const res = await fetch(base + '?server=' + server + '&type=song&id=' + encodeURIComponent(id), { cache: 'no-store' });
-                if (!res.ok) continue;
-                const data = await res.json();
-                const item = Array.isArray(data) ? data[0] : null;
-                if (item && item.name && item.url) return item;
-            } catch (e) { /* 换下一个接口重试 */ }
+        /* 两个接口各试两轮，避免偶发网络失败导致漏歌 */
+        for (let round = 0; round < 2; round++) {
+            for (const base of METING_BASES) {
+                try {
+                    const res = await fetch(base + '?server=' + server + '&type=song&id=' + encodeURIComponent(id), { cache: 'no-store' });
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    const item = Array.isArray(data) ? data[0] : null;
+                    if (item && item.name && item.url) return item;
+                } catch (e) { /* 换下一个接口重试 */ }
+            }
+            if (round === 0) await new Promise(r => setTimeout(r, 350));
         }
         return null;
     }
@@ -1809,7 +1814,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         overlay.innerHTML = `
             <div style="background:var(--secondary-bg);border-radius:16px;padding:18px;width:min(90vw,360px);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);">
                 <div style="font-weight:600;font-size:15px;">链接批量导入</div>
-                <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">粘贴网易云 / QQ音乐 的歌曲分享链接，一行一个，也支持纯歌曲 ID。<br>会自动识别歌名、歌手和封面。<br><span style="color:var(--accent-color);">汽水音乐的链接暂不支持（拿不到可播放地址）。</span></div>
+                <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;">粘贴网易云 / QQ音乐 的歌曲分享链接，一行一个，也支持纯歌曲 ID。<br>会自动识别歌名、歌手和封面。<br><span style="color:var(--accent-color);">QQ/汽水短链（c6.y.qq.com、163cn.tv 等）拿不到歌曲信息，请用完整歌曲页链接（含 songDetail / songmid / id=）。</span></div>
                 <textarea id="_bi_text" style="height:130px;resize:vertical;padding:10px;border-radius:10px;border:1px solid var(--border-color);background:var(--primary-bg);color:var(--text-primary);font-size:12px;outline:none;" placeholder="https://music.163.com/song?id=1940368&#10;https://y.qq.com/n/ryqq/songDetail/0039MnYb0qxYhV"></textarea>
                 <div id="_bi_status" style="font-size:12px;color:var(--text-secondary);min-height:16px;"></div>
                 <div style="display:flex;gap:8px;">
@@ -1836,15 +1841,16 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
             goBtn.disabled = true;
             textEl.disabled = true;
             const wasEmpty = songs.length === 0;
-            let ok = 0, fail = 0, skip = 0;
+            let ok = 0, fail = 0, unsupported = 0, dup = 0;
+            const failedLines = [];
 
             for (let i = 0; i < list.length; i++) {
                 const item = list[i];
                 statusEl.textContent = '正在解析 ' + (i + 1) + '/' + list.length + '…';
-                if (item.server === 'unsupported' || item.server === 'unknown') { skip++; continue; }
+                if (item.server === 'unsupported' || item.server === 'unknown') { unsupported++; continue; }
                 const meta = await fetchSongMeta(item.server, item.id);
-                if (!meta) { fail++; continue; }
-                if (songs.some(s => s.url === meta.url)) { skip++; continue; }
+                if (!meta) { fail++; failedLines.push(item.raw || item.id); continue; }
+                if (songs.some(s => s.url === meta.url)) { dup++; continue; }
                 songs.unshift({
                     title: meta.name,
                     sub: meta.artist || '未知歌手',
@@ -1859,11 +1865,27 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
             savePlaylist();
             renderPlaylist();
             if (wasEmpty && songs.length > 0) loadSong(0);
-            statusEl.textContent = '完成：成功 ' + ok + ' 首' + (fail ? '，失败 ' + fail + ' 首' : '') + (skip ? '，跳过 ' + skip + ' 条' : '');
+
+            let msg = '完成：成功 ' + ok + ' 首';
+            if (fail) msg += '，网络失败 ' + fail + ' 首';
+            if (unsupported) msg += '，无法识别 ' + unsupported + ' 条';
+            if (dup) msg += '，重复 ' + dup + ' 首';
+            statusEl.textContent = msg;
+
             showNotification(ok > 0 ? '已导入 ' + ok + ' 首歌曲' : '没有导入成功，请检查链接', ok > 0 ? 'success' : 'error');
             goBtn.disabled = false;
             textEl.disabled = false;
-            if (ok > 0) setTimeout(close, 900);
+
+            if (fail > 0) {
+                /* 保留失败的链接，方便直接重试 */
+                textEl.value = failedLines.join('\n');
+                goBtn.textContent = '重试失败的 ' + fail + ' 条';
+                statusEl.textContent = msg + '（失败的链接已留在输入框，可再点一次重试）';
+            } else if (unsupported > 0) {
+                statusEl.textContent = msg + '（QQ/汽水短链无法解析，请改用完整歌曲页链接）';
+            } else {
+                if (ok > 0) setTimeout(close, 1400);
+            }
         });
     }
 
@@ -1873,7 +1895,7 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         const header = document.createElement('div');
         header.className = 'playlist-header';
         header.innerHTML = `
-    <div class="pl-header-title">˙°ʚᕱ⑅ᕱɞ°˙</div>
+    <div class="pl-header-title">˙°ʚᕱ⑅ᕱɞ°˙<span class="pl-count">共 ${songs.length} 首</span></div>
     <div class="pl-header-actions">
         <button class="pl-icon-btn" id="pl-manage-btn" title="歌单管理"><i class="fas fa-folder-open"></i></button>
         <button class="pl-icon-btn ${isSearchVisible ? 'active' : ''}" id="pl-search-toggle" title="搜索"><i class="fas fa-search"></i></button>
@@ -2147,6 +2169,32 @@ const savedCover = safeGetItem(APP_PREFIX + 'playerCover');
         hideModal(addSongModal);
     });
 
+    /* 让歌单浮层始终完整落在可视区域内，内容区高度受限才能正常滚动 */
+    function layoutPlaylist() {
+        const rect = player.getBoundingClientRect();
+        const margin = 10, gap = 8;
+        const w = Math.min(320, window.innerWidth - margin * 2);
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - w - margin));
+        const belowTop = rect.bottom + gap;
+        const aboveBottom = rect.top - gap;
+        const spaceBelow = window.innerHeight - belowTop - margin;
+        const spaceAbove = aboveBottom - margin;
+        let top, h;
+        if (spaceBelow >= 260 || spaceBelow >= spaceAbove) {
+            top = belowTop;
+            h = spaceBelow;
+        } else {
+            h = spaceAbove;
+            top = aboveBottom - h;
+        }
+        h = Math.max(180, Math.min(h, window.innerHeight - margin * 2));
+        top = Math.max(margin, Math.min(top, window.innerHeight - h - margin));
+        playlist.style.width = w + 'px';
+        playlist.style.left = left + 'px';
+        playlist.style.top = top + 'px';
+        playlist.style.height = h + 'px';
+    }
+
     function setupDrag() {
         let isDragging = false, startX, startY, initialLeft, initialTop, hasMoved = false;
         const dragStart = (e) => {
@@ -2182,6 +2230,7 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
             isDragging = false;
             player.style.transition = '';
             playlist.style.transition = '';
+            if (playlist.classList.contains('active')) layoutPlaylist();
         };
         player.addEventListener('mousedown', dragStart);
         document.addEventListener('mousemove', dragMove);
@@ -2241,9 +2290,7 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
     const listBtn = document.getElementById('list-btn');
     listBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const rect = player.getBoundingClientRect();
-        playlist.style.left = rect.left + 'px';
-        playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 62 : 150)) + 'px';
+        layoutPlaylist();
         playlist.classList.toggle('active');
     });
 
@@ -2305,6 +2352,10 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
         const m = /^url\(["']?(.*?)["']?\)$/.exec(vinylRecord.style.backgroundImage || '');
         return m ? m[1] : null;
     };
+
+    window.addEventListener('resize', () => {
+        if (playlist.classList.contains('active')) layoutPlaylist();
+    });
 
     loadSong(0);
     renderPlaylist();
