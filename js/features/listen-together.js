@@ -1,4 +1,4 @@
-/* 一起听歌：梦角随机发起邀请 → 接受后自动播放 → 悬浮胶囊（旋转唱片 + 双人头像） */
+/* 一起听歌：梦角随机发起邀请 → 接受后自动播放 → 悬浮胶囊 → 点开为底部播放卡片 */
 (function () {
     'use strict';
 
@@ -15,11 +15,25 @@
         dragOff: null,
         dragged: false,
         poller: null,
+        playerWasVisible: false,
+        sheetOpen: false,
+        lyrics: [],
+        lyricCache: new Map(),
+        lyricKey: null,
+        lyricIndex: -2,
+        lastLyricLine: -1,
+        queueIndex: -1,
     };
 
     try { S.pillPos = JSON.parse(localStorage.getItem(KEY_PILL_POS) || 'null'); } catch (e) { S.pillPos = null; }
 
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const fmtTime = (s) => {
+        if (!s || !isFinite(s)) return '00:00';
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    };
 
     function injectCSS() {
         if (document.getElementById('lt-feature-style')) return;
@@ -108,10 +122,9 @@
     border:1px solid rgba(255,255,255,.12);border-radius:30px;
     padding:6px 8px 6px 6px;
     box-shadow:0 8px 28px rgba(0,0,0,.4);
-    color:#fff;user-select:none;touch-action:none;cursor:grab;
+    color:#fff;user-select:none;touch-action:none;cursor:pointer;
 }
 #lt-pill.visible{display:flex;animation:ltPillIn .3s cubic-bezier(.22,1,.36,1);}
-#lt-pill:active{cursor:grabbing;}
 .lt-disc{
     width:38px;height:38px;border-radius:50%;flex-shrink:0;position:relative;
     background:linear-gradient(135deg,#2c2c2c,#0c0c0c);
@@ -154,9 +167,168 @@
 }
 .lt-pill-end:hover{background:#ff5252;transform:scale(1.12);}
 
+#lt-sheet-overlay{
+    position:fixed;inset:0;z-index:99995;
+    display:none;align-items:flex-end;justify-content:center;
+    background:rgba(0,0,0,.45);
+    backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#lt-sheet-overlay.visible{display:flex;animation:ltFade .22s ease;}
+.lt-sheet{
+    width:100%;max-width:560px;
+    height:min(88vh,700px);
+    height:min(88dvh,700px);
+    background:linear-gradient(180deg,#16203a 0%,#0b1120 100%);
+    border-radius:26px 26px 0 0;
+    border-top:1px solid rgba(255,255,255,.1);
+    box-shadow:0 -20px 70px rgba(0,0,0,.55);
+    display:flex;flex-direction:column;color:#fff;
+    padding:6px 18px calc(14px + env(safe-area-inset-bottom));
+    animation:ltSheetIn .35s cubic-bezier(.22,1,.36,1);
+}
+.lt-sheet-grab{width:38px;height:4px;border-radius:4px;background:rgba(255,255,255,.22);margin:6px auto 8px;flex-shrink:0;}
+.lt-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;}
+.lt-sheet-head-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.lt-sheet-avs{display:flex;align-items:center;flex-shrink:0;}
+.lt-sheet-av{
+    width:30px;height:30px;border-radius:50%;overflow:hidden;
+    background:var(--accent-color,#e0698a);
+    border:1.5px solid rgba(255,255,255,.8);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.lt-sheet-av + .lt-sheet-av{margin-left:-9px;}
+.lt-sheet-av img{width:100%;height:100%;object-fit:cover;}
+.lt-sheet-av i{font-size:12px;color:rgba(255,255,255,.85);}
+.lt-sheet-kicker{font-size:10px;letter-spacing:.24em;color:rgba(255,255,255,.4);line-height:1.2;}
+.lt-sheet-partner{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;line-height:1.3;}
+.lt-sheet-head-btns{display:flex;gap:6px;flex-shrink:0;}
+.lt-sheet-btn{
+    width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;
+    background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);
+    display:flex;align-items:center;justify-content:center;font-size:12px;
+    transition:background .2s,color .2s,transform .15s;
+}
+.lt-sheet-btn:hover{background:rgba(255,255,255,.2);color:#fff;transform:scale(1.06);}
+#lt-sheet-end{background:rgba(255,82,82,.22);color:#ff8a8a;}
+#lt-sheet-end:hover{background:rgba(255,82,82,.4);color:#fff;}
+.lt-sheet-main{
+    flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;
+    padding-top:8px;
+}
+.lt-sheet-disc-wrap{position:relative;width:84px;height:84px;flex-shrink:0;margin-bottom:10px;}
+.lt-sheet-disc{
+    position:absolute;inset:0;border-radius:50%;
+    background:linear-gradient(135deg,#2c2c2c,#0c0c0c);
+    background-size:cover;background-position:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.14);
+    animation:ltSpin 5s linear infinite;
+}
+.lt-sheet-disc::after{
+    content:'';position:absolute;inset:0;border-radius:50%;
+    background:repeating-radial-gradient(circle at center,rgba(255,255,255,.07) 0 1px,transparent 1px 5px);
+}
+.lt-sheet-hole{
+    position:absolute;left:50%;top:50%;width:18px;height:18px;
+    margin:-9px 0 0 -9px;border-radius:50%;
+    background:rgba(14,14,14,.94);border:1px solid rgba(255,255,255,.16);
+}
+.lt-sheet.paused .lt-sheet-disc{animation-play-state:paused;}
+.lt-sheet-title{
+    font-size:16px;font-weight:700;max-width:100%;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lt-sheet-sub{
+    font-size:11.5px;color:rgba(255,255,255,.45);margin-top:3px;
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lt-tabs{display:flex;gap:6px;margin:12px 0 6px;flex-shrink:0;}
+.lt-tab{
+    padding:5px 16px;border-radius:14px;border:none;cursor:pointer;
+    background:rgba(255,255,255,.07);color:rgba(255,255,255,.55);
+    font-size:12px;transition:background .2s,color .2s;
+}
+.lt-tab.active{background:rgba(var(--accent-color-rgb,224,105,138),.22);color:#fff;}
+.lt-panel{width:100%;flex:1;min-height:110px;display:flex;flex-direction:column;overflow:hidden;}
+.lt-lyrics{
+    flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
+    text-align:center;padding:6px 6px 18px;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+.lt-lyrics::-webkit-scrollbar{display:none;}
+.lt-lyric-line{
+    font-size:13px;line-height:1.9;color:rgba(255,255,255,.38);
+    transition:color .25s,transform .25s;padding:2px 0;
+}
+.lt-lyric-line.active{color:#fff;font-weight:600;transform:scale(1.03);}
+.lt-lyric-empty{font-size:12px;color:rgba(255,255,255,.35);padding:28px 0;}
+.lt-queue{
+    flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+.lt-queue::-webkit-scrollbar{display:none;}
+.lt-queue-item{
+    display:flex;align-items:center;gap:10px;
+    padding:8px 6px;border-radius:10px;cursor:pointer;
+    transition:background .18s;
+}
+.lt-queue-item:hover{background:rgba(255,255,255,.06);}
+.lt-queue-item.playing{background:rgba(var(--accent-color-rgb,224,105,138),.14);}
+.lt-queue-idx{
+    width:18px;text-align:right;font-size:11px;
+    color:rgba(255,255,255,.35);flex-shrink:0;
+    font-variant-numeric:tabular-nums;
+}
+.lt-queue-item.playing .lt-queue-idx{color:var(--accent-color,#e0698a);}
+.lt-queue-info{min-width:0;flex:1;}
+.lt-queue-title{
+    font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lt-queue-item.playing .lt-queue-title{color:var(--accent-color,#e0698a);font-weight:600;}
+.lt-queue-sub{
+    font-size:10.5px;color:rgba(255,255,255,.36);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.lt-progress-wrap{flex-shrink:0;padding-top:8px;}
+.lt-progress{
+    height:4px;border-radius:4px;background:rgba(255,255,255,.14);
+    cursor:pointer;position:relative;touch-action:none;
+}
+.lt-progress-bar{
+    height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,rgba(var(--accent-color-rgb,224,105,138),.7),var(--accent-color,#e0698a));
+    transition:width .2s linear;
+}
+.lt-times{
+    display:flex;justify-content:space-between;
+    font-size:10.5px;color:rgba(255,255,255,.4);
+    margin-top:6px;font-variant-numeric:tabular-nums;
+}
+.lt-controls{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:8px 6px 0;flex-shrink:0;
+}
+.lt-ctrl{
+    width:38px;height:38px;border-radius:50%;border:none;background:none;
+    color:rgba(255,255,255,.8);cursor:pointer;font-size:15px;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .15s,color .2s;position:relative;
+}
+.lt-ctrl:hover{color:#fff;transform:scale(1.1);}
+.lt-mode-btn[data-mode="single"]::after{
+    content:'1';position:absolute;right:5px;bottom:4px;
+    font-size:8px;font-weight:700;color:var(--accent-color,#e0698a);
+}
+.lt-ctrl-play{
+    width:52px;height:52px;font-size:19px;
+    background:linear-gradient(135deg,var(--accent-color,#e0698a),var(--accent-color-dark,#b84d6c));
+    color:#fff;box-shadow:0 8px 24px rgba(var(--accent-color-rgb,224,105,138),.4);
+}
+.lt-ctrl-play:hover{color:#fff;}
+
 @keyframes ltFade{from{opacity:0}to{opacity:1}}
 @keyframes ltCardIn{from{opacity:0;transform:translateY(28px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes ltPillIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes ltSheetIn{from{opacity:.4;transform:translateY(60px)}to{opacity:1;transform:none}}
 @keyframes ltSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @keyframes ltEq{0%,100%{transform:scaleY(.45);opacity:.6}50%{transform:scaleY(1);opacity:1}}
         `;
@@ -200,6 +372,62 @@
   <div class="lt-eq"><i></i><i></i><i></i></div>
   <button class="lt-pill-end" id="lt-pill-end" title="结束一起听歌"><i class="fas fa-xmark"></i></button>
 </div>
+
+<div id="lt-sheet-overlay">
+  <div class="lt-sheet" id="lt-sheet">
+    <div class="lt-sheet-grab"></div>
+    <div class="lt-sheet-head">
+      <div class="lt-sheet-head-left">
+        <div class="lt-sheet-avs">
+          <div class="lt-sheet-av" id="lt-sheet-av-me"><i class="fas fa-user"></i></div>
+          <div class="lt-sheet-av" id="lt-sheet-av-partner"><i class="fas fa-user"></i></div>
+        </div>
+        <div class="lt-sheet-head-txt">
+          <div class="lt-sheet-kicker">一起听歌</div>
+          <div class="lt-sheet-partner" id="lt-sheet-partner">对方</div>
+        </div>
+      </div>
+      <div class="lt-sheet-head-btns">
+        <button class="lt-sheet-btn" id="lt-sheet-end" title="结束一起听歌"><i class="fas fa-xmark"></i></button>
+        <button class="lt-sheet-btn" id="lt-sheet-min" title="收起"><i class="fas fa-chevron-down"></i></button>
+      </div>
+    </div>
+
+    <div class="lt-sheet-main">
+      <div class="lt-sheet-disc-wrap">
+        <div class="lt-sheet-disc" id="lt-sheet-disc"></div>
+        <span class="lt-sheet-hole"></span>
+      </div>
+      <div class="lt-sheet-title" id="lt-sheet-title">暂无歌曲</div>
+      <div class="lt-sheet-sub" id="lt-sheet-sub"></div>
+
+      <div class="lt-tabs">
+        <button class="lt-tab active" data-tab="lyrics">歌词</button>
+        <button class="lt-tab" data-tab="queue">歌单</button>
+      </div>
+
+      <div class="lt-panel" id="lt-panel-lyrics">
+        <div class="lt-lyrics" id="lt-lyrics"><div class="lt-lyric-empty">暂无歌词</div></div>
+      </div>
+      <div class="lt-panel" id="lt-panel-queue" style="display:none;">
+        <div class="lt-queue" id="lt-queue"></div>
+      </div>
+    </div>
+
+    <div class="lt-progress-wrap">
+      <div class="lt-progress" id="lt-progress"><div class="lt-progress-bar" id="lt-progress-bar"></div></div>
+      <div class="lt-times"><span id="lt-time-cur">00:00</span><span id="lt-time-dur">00:00</span></div>
+    </div>
+
+    <div class="lt-controls">
+      <button class="lt-ctrl lt-mode-btn" id="lt-mode" data-mode="sequence" title="播放模式"><i class="fas fa-repeat"></i></button>
+      <button class="lt-ctrl" id="lt-prev" title="上一首"><i class="fas fa-backward-step"></i></button>
+      <button class="lt-ctrl lt-ctrl-play" id="lt-play" title="播放/暂停"><i class="fas fa-play" id="lt-play-icon"></i></button>
+      <button class="lt-ctrl" id="lt-next" title="下一首"><i class="fas fa-forward-step"></i></button>
+      <button class="lt-ctrl" id="lt-list" title="歌单"><i class="fas fa-list"></i></button>
+    </div>
+  </div>
+</div>
         `;
         document.body.appendChild(root);
     }
@@ -231,13 +459,10 @@
         return null;
     };
 
-    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
     /* ---------- 邀请卡片 ---------- */
     function fillInvite(song) {
         setAv(document.getElementById('lt-card-av'), getPartnerAvatar());
-        const nm = document.getElementById('lt-card-name');
-        if (nm) nm.textContent = getPartnerName();
+        setText('lt-card-name', getPartnerName());
         const disc = document.getElementById('lt-card-disc');
         if (disc) {
             const cover = (song && song.pic) || getCover();
@@ -290,23 +515,24 @@
         if (!S.pending) return;
         hideInvite();
 
-        S.active = true;
-        try { window._musicEnsureVisible?.(); } catch (e) {}
         let info = null;
         try { info = window._musicPlayIndex ? window._musicPlayIndex(S.pendingIndex) : null; } catch (e) {}
         if (!info) {
-            S.active = false;
             if (typeof showNotification === 'function')
                 showNotification('歌单是空的，先导入几首歌吧', 'warning', 3000);
             return;
         }
 
+        S.active = true;
+        /* 一起听歌期间隐藏原来的悬浮播放器，只保留胶囊 */
+        S.playerWasVisible = typeof window._musicPlayerVisible === 'function' ? window._musicPlayerVisible() : false;
+        try { window._musicSetPlayerVisible?.(false); } catch (e) {}
+
         fillPill();
         const pill = document.getElementById('lt-pill');
         if (pill) { pill.classList.add('visible'); positionPill(); }
         syncPill();
-        clearInterval(S.poller);
-        S.poller = setInterval(syncPill, 1200);
+        startPoller();
         if (typeof showNotification === 'function')
             showNotification('♪ 开始一起听歌', 'success', 2200);
     }
@@ -324,10 +550,8 @@
         setAv(document.getElementById('lt-av-me'), getMyAvatar());
         setAv(document.getElementById('lt-av-partner'), getPartnerAvatar());
         const disc = document.getElementById('lt-disc');
-        if (disc) {
-            const cover = getCover();
-            if (cover) disc.style.backgroundImage = `url("${cover}")`;
-        }
+        const cover = getCover();
+        if (disc && cover) disc.style.backgroundImage = `url("${cover}")`;
     }
 
     function syncPill() {
@@ -346,22 +570,13 @@
     function endTogether() {
         if (!S.active) return;
         S.active = false;
-        clearInterval(S.poller);
-        S.poller = null;
+        stopPoller();
+        closeSheet(true);
         document.getElementById('lt-pill')?.classList.remove('visible');
         try { window._musicPause?.(); } catch (e) {}
+        try { window._musicSetPlayerVisible?.(S.playerWasVisible); } catch (e) {}
         if (typeof showNotification === 'function')
             showNotification('一起听歌结束了', 'info', 2200);
-    }
-
-    function togglePillPlay() {
-        if (!S.active) return;
-        const playing = typeof window._musicIsPlaying === 'function' ? window._musicIsPlaying() : true;
-        try {
-            if (playing) window._musicPause?.();
-            else window._musicResume?.();
-        } catch (e) {}
-        syncPill();
     }
 
     function positionPill() {
@@ -373,6 +588,240 @@
         pill.style.bottom = 'auto';
     }
 
+    /* ---------- 底部播放卡片 ---------- */
+    function openSheet() {
+        if (!S.active) return;
+        S.sheetOpen = true;
+        S.queueIndex = -1;
+        S.lyricIndex = -2;
+        S.lastLyricLine = -1;
+        document.getElementById('lt-pill')?.classList.remove('visible');
+        const ov = document.getElementById('lt-sheet-overlay');
+        if (ov) ov.classList.add('visible');
+        setAv(document.getElementById('lt-sheet-av-me'), getMyAvatar());
+        setAv(document.getElementById('lt-sheet-av-partner'), getPartnerAvatar());
+        setText('lt-sheet-partner', getPartnerName());
+        renderSheet();
+        renderQueue();
+        const cur = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+        if (cur) loadLyrics(cur, true);
+        updateProgress();
+        updatePlayIcon();
+        updateModeBtn();
+    }
+
+    function closeSheet(force) {
+        document.getElementById('lt-sheet-overlay')?.classList.remove('visible');
+        S.sheetOpen = false;
+        if (!force && S.active) {
+            const pill = document.getElementById('lt-pill');
+            if (pill) { pill.classList.add('visible'); positionPill(); }
+        }
+    }
+
+    function renderSheet() {
+        const cur = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+        if (!cur) return;
+        setText('lt-sheet-title', cur.title || '未知歌曲');
+        setText('lt-sheet-sub', cur.sub || '未知歌手');
+        const disc = document.getElementById('lt-sheet-disc');
+        const cover = getCover();
+        if (disc && cover) disc.style.backgroundImage = `url("${cover}")`;
+    }
+
+    function renderQueue() {
+        const box = document.getElementById('lt-queue');
+        if (!box) return;
+        const list = typeof window._musicList === 'function' ? window._musicList() : [];
+        const cur = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+        box.innerHTML = '';
+        list.forEach(song => {
+            const row = document.createElement('div');
+            row.className = 'lt-queue-item' + (cur && song.index === cur.index ? ' playing' : '');
+            row.innerHTML = `<span class="lt-queue-idx">${song.index + 1}</span>
+                <div class="lt-queue-info">
+                    <div class="lt-queue-title">${esc(song.title)}</div>
+                    <div class="lt-queue-sub">${esc(song.sub)}</div>
+                </div>`;
+            row.addEventListener('click', () => {
+                try { window._musicPlayIndex?.(song.index); } catch (e) {}
+                S.lyricIndex = -2;
+                renderSheet();
+                renderQueue();
+                const c = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+                if (c) loadLyrics(c, true);
+                updateProgress();
+                updatePlayIcon();
+            });
+            box.appendChild(row);
+        });
+    }
+
+    function parseLrc(text) {
+        const out = [];
+        String(text || '').split(/\r?\n/).forEach(line => {
+            const stamps = [...line.matchAll(/\[(\d{1,2}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+            if (!stamps.length) return;
+            const content = line.replace(/\[[^\]]*\]/g, '').trim();
+            if (!content) return;
+            stamps.forEach(m => {
+                const frac = m[3] ? parseFloat('0.' + m[3]) : 0;
+                out.push({ t: (+m[1]) * 60 + (+m[2]) + frac, text: content });
+            });
+        });
+        out.sort((a, b) => a.t - b.t);
+        return out;
+    }
+
+    function renderLyrics(placeholder) {
+        const box = document.getElementById('lt-lyrics');
+        if (!box) return;
+        if (!S.lyrics.length) {
+            box.innerHTML = `<div class="lt-lyric-empty">${placeholder || '暂无歌词'}</div>`;
+            return;
+        }
+        box.innerHTML = '';
+        S.lyrics.forEach((l, i) => {
+            const d = document.createElement('div');
+            d.className = 'lt-lyric-line';
+            d.dataset.i = i;
+            d.textContent = l.text;
+            box.appendChild(d);
+        });
+        S.lastLyricLine = -1;
+        updateLyricHighlight(true);
+    }
+
+    function loadLyrics(cur, force) {
+        if (!cur) { S.lyrics = []; renderLyrics(); return; }
+        const url = (typeof window._musicLyricUrl === 'function' && window._musicLyricUrl()) || '';
+        const key = url || ('idx:' + cur.index);
+        if (!force && S.lyricKey === key) return;
+        S.lyricKey = key;
+        S.lyricIndex = cur.index;
+        S.lastLyricLine = -1;
+
+        if (S.lyricCache.has(key)) {
+            S.lyrics = S.lyricCache.get(key);
+            renderLyrics();
+            return;
+        }
+        if (!url) {
+            S.lyrics = [];
+            renderLyrics();
+            return;
+        }
+        S.lyrics = [];
+        renderLyrics('歌词加载中…');
+        fetch(url, { cache: 'no-store' })
+            .then(r => (r.ok ? r.text() : ''))
+            .then(text => {
+                if (S.lyricKey !== key) return;
+                const lines = parseLrc(text);
+                S.lyricCache.set(key, lines);
+                S.lyrics = lines;
+                renderLyrics();
+            })
+            .catch(() => { if (S.lyricKey === key) renderLyrics(); });
+    }
+
+    function updateLyricHighlight(force) {
+        if (!S.sheetOpen || !S.lyrics.length) return;
+        const p = typeof window._musicProgress === 'function' ? window._musicProgress() : { current: 0 };
+        const t = p.current + 0.15;
+        let idx = -1;
+        for (let i = 0; i < S.lyrics.length; i++) {
+            if (S.lyrics[i].t <= t) idx = i;
+            else break;
+        }
+        if (!force && idx === S.lastLyricLine) return;
+        S.lastLyricLine = idx;
+        const box = document.getElementById('lt-lyrics');
+        if (!box) return;
+        box.querySelectorAll('.lt-lyric-line').forEach(el => el.classList.remove('active'));
+        const el = box.querySelector(`.lt-lyric-line[data-i="${idx}"]`);
+        if (el) {
+            el.classList.add('active');
+            const target = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+            box.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+        }
+    }
+
+    function updateProgress() {
+        const p = typeof window._musicProgress === 'function' ? window._musicProgress() : { current: 0, duration: 0 };
+        const bar = document.getElementById('lt-progress-bar');
+        if (bar) bar.style.width = (p.duration ? (p.current / p.duration) * 100 : 0) + '%';
+        setText('lt-time-cur', fmtTime(p.current));
+        setText('lt-time-dur', fmtTime(p.duration));
+    }
+
+    function updatePlayIcon() {
+        const playing = typeof window._musicIsPlaying === 'function' ? window._musicIsPlaying() : true;
+        const icon = document.getElementById('lt-play-icon');
+        if (icon) icon.className = playing ? 'fas fa-pause' : 'fas fa-play';
+        document.getElementById('lt-sheet')?.classList.toggle('paused', !playing);
+    }
+
+    function updateModeBtn() {
+        const mode = (typeof window._musicGetPlayMode === 'function' && window._musicGetPlayMode()) || 'sequence';
+        const btn = document.getElementById('lt-mode');
+        if (!btn) return;
+        btn.dataset.mode = mode;
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = mode === 'shuffle' ? 'fas fa-shuffle' : 'fas fa-repeat';
+    }
+
+    function toggleSheetPlay() {
+        const playing = typeof window._musicIsPlaying === 'function' ? window._musicIsPlaying() : true;
+        try {
+            if (playing) window._musicPause?.();
+            else window._musicResume?.();
+        } catch (e) {}
+        updatePlayIcon();
+    }
+
+    function switchTab(name) {
+        document.querySelectorAll('#lt-sheet-overlay .lt-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === name);
+        });
+        const lp = document.getElementById('lt-panel-lyrics');
+        const qp = document.getElementById('lt-panel-queue');
+        if (lp) lp.style.display = name === 'lyrics' ? '' : 'none';
+        if (qp) qp.style.display = name === 'queue' ? '' : 'none';
+        if (name === 'queue') renderQueue();
+        else updateLyricHighlight(true);
+    }
+
+    /* ---------- 轮询同步 ---------- */
+    function startPoller() {
+        clearInterval(S.poller);
+        S.poller = setInterval(tick, 800);
+    }
+    function stopPoller() {
+        clearInterval(S.poller);
+        S.poller = null;
+    }
+
+    function tick() {
+        if (!S.active) return;
+        syncPill();
+        if (!S.sheetOpen) return;
+
+        const cur = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+        const playing = typeof window._musicIsPlaying === 'function' ? window._musicIsPlaying() : true;
+        document.getElementById('lt-sheet')?.classList.toggle('paused', !playing);
+        updatePlayIcon();
+        updateProgress();
+        if (cur && cur.index !== S.lyricIndex) loadLyrics(cur);
+        updateLyricHighlight();
+        if (cur && cur.index !== S.queueIndex) {
+            S.queueIndex = cur.index;
+            renderSheet();
+            renderQueue();
+        }
+    }
+
+    /* ---------- 胶囊拖拽 ---------- */
     function initPillDrag() {
         const pill = document.getElementById('lt-pill');
         if (!pill) return;
@@ -409,7 +858,7 @@
         pill.addEventListener('pointerup', stop);
         pill.addEventListener('pointercancel', stop);
         pill.addEventListener('click', () => {
-            if (!S.dragged) togglePillPlay();
+            if (!S.dragged) openSheet();
         });
     }
 
@@ -432,6 +881,46 @@
             e.stopPropagation();
             endTogether();
         });
+        document.getElementById('lt-sheet-min')?.addEventListener('click', () => closeSheet(false));
+        document.getElementById('lt-sheet-end')?.addEventListener('click', endTogether);
+        document.getElementById('lt-sheet-overlay')?.addEventListener('click', e => {
+            if (e.target.id === 'lt-sheet-overlay') closeSheet(false);
+        });
+        document.getElementById('lt-play')?.addEventListener('click', toggleSheetPlay);
+        document.getElementById('lt-prev')?.addEventListener('click', () => {
+            try { window._musicPrev?.(); } catch (e) {}
+            S.lyricIndex = -2;
+            renderSheet(); renderQueue(); updatePlayIcon();
+            const c = window._musicCurrent?.();
+            if (c) loadLyrics(c, true);
+            updateProgress();
+        });
+        document.getElementById('lt-next')?.addEventListener('click', () => {
+            try { window._musicNext?.(); } catch (e) {}
+            S.lyricIndex = -2;
+            renderSheet(); renderQueue(); updatePlayIcon();
+            const c = window._musicCurrent?.();
+            if (c) loadLyrics(c, true);
+            updateProgress();
+        });
+        document.getElementById('lt-mode')?.addEventListener('click', () => {
+            let mode = 'sequence';
+            try { mode = window._musicCyclePlayMode?.() || 'sequence'; } catch (e) {}
+            updateModeBtn();
+            const labels = { sequence: '顺序播放', single: '单曲循环', shuffle: '随机播放' };
+            if (typeof showNotification === 'function') showNotification(labels[mode] || '', 'info', 1000);
+        });
+        document.querySelectorAll('#lt-sheet-overlay .lt-tab').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        document.getElementById('lt-list')?.addEventListener('click', () => switchTab('queue'));
+        document.getElementById('lt-progress')?.addEventListener('click', (e) => {
+            const p = typeof window._musicProgress === 'function' ? window._musicProgress() : null;
+            if (!p || !p.duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            try { window._musicSeek?.(((e.clientX - rect.left) / rect.width) * p.duration); } catch (err) {}
+            updateProgress();
+        });
         initPillDrag();
     }
 
@@ -439,7 +928,7 @@
         injectCSS();
         injectHTML();
         bindEvents();
-        window.listenTogether = { showInvite, acceptInvite, declineInvite, endTogether };
+        window.listenTogether = { showInvite, acceptInvite, declineInvite, endTogether, openSheet, closeSheet };
 
         const late = () => scheduleInvite((2 + Math.random() * 4) * 60 * 1000, true);
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(late, 1200));

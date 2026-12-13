@@ -2304,7 +2304,7 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
     const songInfo = (i) => {
         const s = songs[i];
         if (!s) return null;
-        return { index: i, title: s.title || '未知歌曲', sub: s.sub || '', pic: s.pic || null };
+        return { index: i, title: s.title || '未知歌曲', sub: s.sub || '', pic: s.pic || null, url: s.url || '' };
     };
     window._musicCount      = () => songs.length;
     window._musicIsPlaying  = () => isPlaying;
@@ -2351,6 +2351,32 @@ playlist.style.top = (rect.top + (player.classList.contains('collapsed') ? 65 : 
     window._musicCover = () => {
         const m = /^url\(["']?(.*?)["']?\)$/.exec(vinylRecord.style.backgroundImage || '');
         return m ? m[1] : null;
+    };
+    window._musicPrev = () => prevSong();
+    window._musicNext = () => nextSong();
+    window._musicGetPlayMode = () => playMode;
+    window._musicCyclePlayMode = () => {
+        playMode = playMode === 'sequence' ? 'single' : playMode === 'single' ? 'shuffle' : 'sequence';
+        return playMode;
+    };
+    window._musicProgress = () => ({ current: audio.currentTime || 0, duration: audio.duration || 0 });
+    window._musicSeek = (sec) => {
+        if (audio.duration) audio.currentTime = Math.max(0, Math.min(audio.duration, sec));
+    };
+    window._musicList = () => songs.map((s, i) => ({ index: i, title: s.title || '未命名', sub: s.sub || '' }));
+    window._musicLyricUrl = () => {
+        const s = songs[currentIndex];
+        if (!s || !s.url || !/type=url/.test(s.url)) return null;
+        return s.url.replace(/([?&])type=url/, '$1type=lrc');
+    };
+    window._musicPlayerVisible = () => player.classList.contains('visible');
+    window._musicSetPlayerVisible = (v) => {
+        if (v) {
+            player.classList.add('visible');
+        } else {
+            player.classList.remove('visible');
+            playlist.classList.remove('active');
+        }
     };
 
     window.addEventListener('resize', () => {
