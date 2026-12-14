@@ -2,6 +2,9 @@ let envelopeData = { outbox: [], inbox: [] };
 let currentEnvTab = 'outbox';
 let editingEnvId = null; 
 let editingEnvSection = null; 
+let proactiveLetterState = null;
+let proactiveTimerStarted = false;
+let proactiveSending = false;
 
 async function loadEnvelopeData() {
     const saved = await localforage.getItem(getStorageKey('envelopeData'));
@@ -18,10 +21,11 @@ async function loadEnvelopeData() {
         await localforage.removeItem(getStorageKey('pending_envelope'));
         saveEnvelopeData();
     }
+    startProactiveLetterTimer();
 }
 
 function saveEnvelopeData() {
-    localforage.setItem(getStorageKey('envelopeData'), envelopeData);
+    return localforage.setItem(getStorageKey('envelopeData'), envelopeData);
 }
 
 async function checkEnvelopeStatus() {
@@ -51,10 +55,145 @@ async function checkEnvelopeStatus() {
     if (changed) {
         saveEnvelopeData();
         if (newReplyLetter) showEnvelopeReplyPopup(newReplyLetter);
+        if (typeof renderEnvelopeLists === 'function') renderEnvelopeLists();
+    }
+    await maybeSendProactiveLetter();
+}
+
+/* ---------------- 梦角主动来信 ---------------- */
+async function loadProactiveLetterState() {
+    if (proactiveLetterState) return proactiveLetterState;
+    let saved = null;
+    try { saved = await localforage.getItem(getStorageKey('proactiveLetterState')); } catch (e) {}
+    proactiveLetterState = (saved && typeof saved === 'object')
+        ? saved
+        : { nextAt: 0, lastAt: 0 };
+    return proactiveLetterState;
+}
+
+function saveProactiveLetterState() {
+    if (proactiveLetterState) {
+        localforage.setItem(getStorageKey('proactiveLetterState'), proactiveLetterState);
     }
 }
 
-function showEnvelopeReplyPopup(letter) {
+function buildProactiveLetterContent() {
+    const pool = (Array.isArray(customReplies) ? customReplies : [])
+        .filter(s => typeof s === 'string' && s.trim());
+    if (!pool.length) return null;
+    const shuffled = pool.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const want = 5 + Math.floor(Math.random() * 6); // 5~10 张字卡
+    const count = Math.min(shuffled.length, want);
+    let content = '';
+    for (let i = 0; i < count; i++) {
+        const sentence = shuffled[i % shuffled.length];
+        const punctuation = Math.random() < 0.2 ? '！' : (Math.random() < 0.2 ? '...' : '。');
+        content += sentence + punctuation;
+    }
+    return content;
+}
+
+function pickProactiveMeme() {
+    if (Math.random() >= 0.35) return null; // 35% 概率附带表情包
+    const pool = [];
+    if (typeof stickerLibrary !== 'undefined' && Array.isArray(stickerLibrary)) pool.push(...stickerLibrary);
+    if (typeof myStickerLibrary !== 'undefined' && Array.isArray(myStickerLibrary)) pool.push(...myStickerLibrary);
+    const imgs = pool.filter(s => typeof s === 'string' && s.trim());
+    if (!imgs.length) return null;
+    return imgs[Math.floor(Math.random() * imgs.length)];
+}
+
+async function maybeSendProactiveLetter() {
+    if (proactiveSending) return;
+    proactiveSending = true;
+    try {
+        await sendProactiveLetterIfDue();
+    } finally {
+        proactiveSending = false;
+    }
+}
+
+async function sendProactiveLetterIfDue() {
+    const st = await loadProactiveLetterState();
+    const now = Date.now();
+    if (!st.nextAt) {
+        /* 第一次使用：半小时到两小时后来第一封 */
+        st.nextAt = now + (30 + Math.random() * 90) * 60 * 1000;
+        saveProactiveLetterState();
+        return;
+    }
+    if (now < st.nextAt) return;
+    if (st.lastAt && now - st.lastAt < 20 * 60 * 60 * 1000) {
+        /* 一天最多一封 */
+        st.nextAt = st.lastAt + (24 + Math.random() * 48) * 60 * 60 * 1000;
+        saveProactiveLetterState();
+        return;
+    }
+    const content = buildProactiveLetterContent();
+    if (!content) {
+        /* 字卡库为空，一小时后重试 */
+        st.nextAt = now + 60 * 60 * 1000;
+        saveProactiveLetterState();
+        return;
+    }
+
+    const letter = {
+        id: 'proactive_' + now + '_' + Math.random().toString(36).substr(2, 4),
+        content,
+        receivedTime: now,
+        timestamp: now,
+        isNew: true,
+        isProactive: true
+    };
+    const meme = pickProactiveMeme();
+    if (meme) letter.image = meme;
+
+    envelopeData.inbox.push(letter);
+    await saveEnvelopeData();
+
+    st.lastAt = now;
+    st.nextAt = now + (24 + Math.random() * 48) * 60 * 60 * 1000; // 1~3 天后下一封
+    saveProactiveLetterState();
+
+    playSound('message');
+    if (typeof renderEnvelopeLists === 'function') renderEnvelopeLists();
+    showEnvelopeReplyPopup(letter, {
+        title: '收到了一封来信',
+        subtitle: 'Ta 主动给你写了一封信，快去看看吧~'
+    });
+    if (document.hidden && typeof window._sendPartnerNotification === 'function') {
+        const pName = (typeof settings !== 'undefined' && settings.partnerName) || 'Ta';
+        window._sendPartnerNotification(pName, '给你写了一封信，快去看看吧', { tag: 'proactive-letter' });
+    }
+    return letter;
+}
+
+function startProactiveLetterTimer() {
+    if (proactiveTimerStarted) return;
+    proactiveTimerStarted = true;
+    setInterval(() => { if (typeof checkEnvelopeStatus === 'function') checkEnvelopeStatus(); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && typeof checkEnvelopeStatus === 'function') checkEnvelopeStatus();
+    });
+}
+
+/* 调试用：立即让梦角写一封信 */
+window.forceProactiveLetter = async function () {
+    const st = await loadProactiveLetterState();
+    st.nextAt = 1;
+    st.lastAt = 0;
+    saveProactiveLetterState();
+    return maybeSendProactiveLetter();
+};
+
+function showEnvelopeReplyPopup(letter, opts) {
+    const options = opts || {};
+    const title = options.title || '收到了一封回信';
+    const subtitle = options.subtitle || 'Ta 给你写了回信，快去看看吧~';
     const existing = document.getElementById('envelope-reply-popup');
     if (existing) existing.remove();
     const popup = document.createElement('div');
@@ -65,8 +204,8 @@ function showEnvelopeReplyPopup(letter) {
         <div style="display:flex;align-items:center;gap:10px;">
             <span style="font-size:26px;">💌</span>
             <div>
-                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">收到了一封回信</div>
-                <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;opacity:0.8;">Ta 给你写了回信，快去看看吧~</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${title}</div>
+                <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;opacity:0.8;">${subtitle}</div>
             </div>
         </div>
         <div style="display:flex;gap:8px;">
@@ -229,6 +368,8 @@ function renderInboxList() {
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-1px;margin-right:3px;"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 7L2 7"/></svg>
                     收到 · ${date}
                     ${isNew ? '<span style="background:rgba(255,255,255,0.3);color:#fff;font-size:9px;padding:1px 5px;border-radius:6px;margin-left:6px;">新</span>' : ''}
+                    ${letter.isProactive ? '<span style="background:rgba(var(--accent-color-rgb),0.14);color:var(--accent-color);font-size:9px;padding:1px 5px;border-radius:6px;margin-left:5px;">主动来信</span>' : ''}
+                    ${letter.image ? '<span style="background:rgba(var(--accent-color-rgb),0.14);color:var(--accent-color);font-size:9px;padding:1px 5px;border-radius:6px;margin-left:5px;">📎 表情</span>' : ''}
                 </div>
                 <div class="env-stamp">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -243,6 +384,25 @@ function renderInboxList() {
             </button>
         </div>`;
     }).join('');
+}
+
+function renderEnvLetterAttachment(letter) {
+    const textEl = document.getElementById('env-view-text');
+    let wrap = document.getElementById('env-view-image');
+    if (!wrap && textEl && textEl.parentNode) {
+        wrap = document.createElement('div');
+        wrap.id = 'env-view-image';
+        wrap.style.cssText = 'margin:0 0 16px 8px;text-align:left;';
+        textEl.parentNode.insertBefore(wrap, textEl.nextSibling);
+    }
+    if (!wrap) return;
+    if (letter && letter.image) {
+        wrap.style.display = 'block';
+        wrap.innerHTML = `<img src="${letter.image}" alt="附带的图片" style="max-width:64%;max-height:200px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,0.14);display:block;">`;
+    } else {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+    }
 }
 
 window.viewEnvLetter = function(section, id) {
@@ -287,6 +447,7 @@ window.viewEnvLetter = function(section, id) {
 
     const textEl = document.getElementById('env-view-text');
     if (textEl) textEl.textContent = letter.content;
+    renderEnvLetterAttachment(letter);
 
     const signDateEl = document.getElementById('env-view-sign-date');
     const signNameEl = document.getElementById('env-view-sign-name');
