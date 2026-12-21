@@ -168,6 +168,31 @@ body.moments-mode #moments-view{
     display:block;max-width:100%;max-height:290px;border-radius:12px;
     margin-top:10px;object-fit:cover;
 }
+.mv-lyric{
+    margin-top:10px;padding:12px 14px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(var(--accent-color-rgb),.10),rgba(var(--accent-color-rgb),.04));
+    border:1px solid rgba(var(--accent-color-rgb),.18);
+}
+.mv-lyric-head{
+    display:flex;align-items:center;gap:5px;margin-bottom:7px;
+    font-size:11px;font-weight:600;color:var(--accent-color);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.mv-lyric-lines{font-size:13px;line-height:1.9;color:var(--text-primary);}
+.mv-shot{
+    margin-top:10px;border-radius:12px;background:var(--primary-bg);
+    border:1px solid var(--border-color);padding:10px;
+    display:flex;flex-direction:column;gap:6px;
+}
+.mv-shot-row{display:flex;}
+.mv-shot-row.me{justify-content:flex-end;}
+.mv-shot-row span{
+    max-width:80%;font-size:11.5px;line-height:1.55;
+    padding:6px 9px;border-radius:10px;
+    background:var(--secondary-bg);color:var(--text-primary);
+    word-break:break-word;border:1px solid var(--border-color);
+}
+.mv-shot-row.me span{background:var(--accent-color);color:#fff;border-color:transparent;}
 .mv-likes{
     display:flex;align-items:center;gap:5px;margin-top:10px;
     font-size:11.5px;color:var(--text-secondary);
@@ -379,6 +404,11 @@ body.moments-mode #moments-view{
                     </div>
                 </div>
                 ${p.text ? `<div class="mv-text">${esc(p.text)}</div>` : ''}
+                ${p.lyric ? `<div class="mv-lyric">
+                    <div class="mv-lyric-head"><i class="fas fa-music"></i><span>${esc(p.lyric.title)}${p.lyric.sub ? ' · ' + esc(p.lyric.sub) : ''}</span></div>
+                    <div class="mv-lyric-lines">${p.lyric.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>
+                </div>` : ''}
+                ${p.chatShot ? `<div class="mv-shot">${p.chatShot.map(m => `<div class="mv-shot-row ${m.author === 'me' ? 'me' : 'ta'}"><span>${esc(m.text)}</span></div>`).join('')}</div>` : ''}
                 ${p.image ? `<img class="mv-img" src="${p.image}" alt="动态图片">` : ''}
                 ${names.length ? `<div class="mv-likes"><i class="fas fa-heart"></i>${esc(names.join('、'))} 觉得很赞</div>` : ''}
                 <div class="mv-actions">
@@ -617,6 +647,51 @@ body.moments-mode #moments-view{
     }
 
     /* ---------------- 梦角主动发动态 ---------------- */
+    function parseLrcText(text) {
+        const out = [];
+        String(text || '').split(/\r?\n/).forEach(line => {
+            const content = line.replace(/\[[^\]]*\]/g, '').trim();
+            if (content) out.push(content);
+        });
+        return out;
+    }
+
+    /* 正在听歌时：3~5 句歌词 + 歌名 */
+    async function buildLyricPost() {
+        try {
+            if (!(typeof window._musicIsPlaying === 'function' && window._musicIsPlaying())) return null;
+            const cur = typeof window._musicCurrent === 'function' ? window._musicCurrent() : null;
+            const url = typeof window._musicLyricUrl === 'function' ? window._musicLyricUrl() : null;
+            if (!cur || !url) return null;
+            const res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) return null;
+            const lines = parseLrcText(await res.text());
+            if (lines.length < 3) return null;
+            const count = Math.min(lines.length, 3 + Math.floor(Math.random() * 3));
+            const start = Math.floor(Math.random() * (lines.length - count + 1));
+            return {
+                text: oneCard() || '',
+                lyric: { title: cur.title || '', sub: cur.sub || '', lines: lines.slice(start, start + count) }
+            };
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /* 最近聊天记录：伪截屏 */
+    function buildChatShot() {
+        if (typeof messages === 'undefined' || !Array.isArray(messages)) return null;
+        const pool = messages.filter(m => m && m.type !== 'system' && (m.text || m.image));
+        if (pool.length < 4) return null;
+        const count = Math.min(pool.length, 4 + Math.floor(Math.random() * 3));
+        const picked = pool.slice(-count).map(m => ({
+            author: m.sender === 'user' ? 'me' : 'partner',
+            text: m.image ? '[图片]' : String(m.text || '').replace(/\s+/g, ' ').slice(0, 80)
+        })).filter(m => m.text);
+        if (picked.length < 4) return null;
+        return { text: oneCard() || '', chatShot: picked };
+    }
+
     async function maybeCreatePartnerPost() {
         const d = await ensureData();
         const now = Date.now();
@@ -626,24 +701,39 @@ body.moments-mode #moments-view{
             return;
         }
         if (now < d.nextPostAt) return;
-        const text = buildPostText();
-        if (!text) {
-            d.nextPostAt = now + 60 * 60 * 1000;
-            save();
-            return;
+
+        /* 类型概率：歌词 10%（仅在听歌时）、聊天截屏 7%、表情包+文字 23%、其余纯文字 */
+        const playing = !!(typeof window._musicIsPlaying === 'function' && window._musicIsPlaying());
+        const r = Math.random();
+        let content = null;
+        if (playing && r < 0.10) content = await buildLyricPost();
+        if (!content && r < 0.17) content = buildChatShot();
+        if (!content && r < 0.40) {
+            const meme = pickMeme();
+            if (meme) content = { text: oneCard() || '', image: meme };
         }
+        if (!content) {
+            const text = buildPostText();
+            if (!text) {
+                d.nextPostAt = now + 60 * 60 * 1000;
+                save();
+                return;
+            }
+            content = { text };
+        }
+
         const post = {
             id: 'p_' + now + rnd(),
             author: 'partner',
-            text,
+            text: content.text || '',
             time: now,
             likes: [],
             comments: []
         };
-        if (Math.random() < 0.45) {
-            const meme = pickMeme();
-            if (meme) post.image = meme;
-        }
+        if (content.lyric) post.lyric = content.lyric;
+        if (content.chatShot) post.chatShot = content.chatShot;
+        if (content.image) post.image = content.image;
+
         d.posts.unshift(post);
         d.nextPostAt = now + (10 + Math.random() * 14) * 60 * 60 * 1000; // 每天 1~2 条
         await save();
