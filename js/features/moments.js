@@ -9,6 +9,8 @@
         postTimer: null,
         reactionTimer: null,
         composerImage: null,
+        drafts: {},
+        stickerTarget: null,
         loading: false,
     };
 
@@ -89,11 +91,15 @@
         return pool[Math.floor(Math.random() * pool.length)] + (Math.random() < 0.2 ? '~' : '。');
     }
 
-    function pickMeme() {
+    function stickerPool() {
         const pool = [];
         if (typeof stickerLibrary !== 'undefined' && Array.isArray(stickerLibrary)) pool.push(...stickerLibrary);
         if (typeof myStickerLibrary !== 'undefined' && Array.isArray(myStickerLibrary)) pool.push(...myStickerLibrary);
-        const imgs = pool.filter(s => typeof s === 'string' && s.trim());
+        return pool.filter(s => typeof s === 'string' && s.trim());
+    }
+
+    function pickMeme() {
+        const imgs = stickerPool();
         return imgs.length ? imgs[Math.floor(Math.random() * imgs.length)] : null;
     }
 
@@ -180,17 +186,52 @@ body.moments-mode #moments-view{
 }
 .mv-comment{font-size:12.5px;line-height:1.65;color:var(--text-primary);word-break:break-word;}
 .mv-comment b{color:var(--accent-color);font-weight:600;margin-right:3px;}
-.mv-cinput{display:flex;gap:8px;margin-top:9px;}
+.mv-comment[data-cid]{cursor:pointer;border-radius:6px;padding:2px 3px;transition:background .15s;}
+.mv-comment[data-cid]:hover{background:rgba(var(--accent-color-rgb),.08);}
+.mv-reply-to{font-size:11.5px;color:var(--text-secondary);margin-right:2px;}
+.mv-cimg{display:block;max-width:96px;max-height:96px;border-radius:8px;margin:4px 0 2px 14px;}
+.mv-cinput{display:flex;align-items:center;gap:6px;margin-top:9px;}
+.mv-cpreview{flex-shrink:0;display:flex;}
+.mv-cpreview img{width:30px;height:30px;object-fit:cover;border-radius:7px;border:1px solid var(--border-color);}
 .mv-cinput input{
     flex:1;min-width:0;border:1px solid var(--border-color);background:var(--primary-bg);
     border-radius:10px;padding:7px 10px;font-size:12.5px;color:var(--text-primary);outline:none;
     font-family:var(--font-family);
 }
 .mv-cinput input:focus{border-color:var(--accent-color);}
-.mv-cinput button{
-    border:none;border-radius:10px;padding:0 14px;background:var(--accent-color);
+.mv-sticker-btn{
+    flex-shrink:0;width:32px;height:32px;border-radius:9px;border:1px solid var(--border-color);
+    background:var(--primary-bg);color:var(--text-secondary);cursor:pointer;font-size:13px;
+    display:flex;align-items:center;justify-content:center;
+}
+.mv-sticker-btn:hover{color:var(--accent-color);border-color:var(--accent-color);}
+.mv-cinput button[data-act="send"]{
+    border:none;border-radius:10px;padding:0 14px;height:32px;background:var(--accent-color);
     color:#fff;font-size:12.5px;cursor:pointer;flex-shrink:0;
 }
+
+#moments-sticker-panel{
+    position:fixed;left:0;right:0;bottom:0;z-index:99984;display:none;
+    background:var(--secondary-bg);
+    border-radius:20px 20px 0 0;
+    padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));
+    box-shadow:0 -12px 44px rgba(0,0,0,.28);
+}
+#moments-sticker-panel.visible{display:block;animation:mvIn .25s ease;}
+.msp-head{
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:10px;
+}
+.msp-close{border:none;background:none;color:var(--text-secondary);font-size:20px;cursor:pointer;line-height:1;padding:0 4px;}
+.msp-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;
+    max-height:38vh;overflow-y:auto;
+}
+.msp-grid img{
+    width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;
+    cursor:pointer;background:var(--primary-bg);
+}
+.msp-empty{font-size:12px;color:var(--text-secondary);text-align:center;padding:24px 0;}
 .mv-empty{text-align:center;font-size:12.5px;color:var(--text-secondary);padding:70px 0;opacity:.7;line-height:2;}
 
 #moments-composer{
@@ -282,6 +323,14 @@ body.moments-mode #moments-view{
             </div>
         `;
         document.body.appendChild(composer);
+
+        const panel = document.createElement('div');
+        panel.id = 'moments-sticker-panel';
+        panel.innerHTML = `
+            <div class="msp-head"><span>选择表情包</span><button class="msp-close" id="msp-close">&times;</button></div>
+            <div class="msp-grid" id="msp-grid"></div>
+        `;
+        document.body.appendChild(panel);
     }
 
     function updateDot() {
@@ -310,9 +359,16 @@ body.moments-mode #moments-view{
             const liked = p.likes.indexOf('me') > -1;
             const names = p.likes.map(x => nameOf(x));
             const av = avatarOf(p.author);
-            const comments = p.comments.map(c =>
-                `<div class="mv-comment"><b>${esc(nameOf(c.author))}</b>${esc(c.text)}</div>`
-            ).join('');
+            const cMap = {};
+            p.comments.forEach(c => { cMap[c.id] = c; });
+            const comments = p.comments.map(c => {
+                const to = c.replyTo && cMap[c.replyTo] ? nameOf(cMap[c.replyTo].author) : '';
+                return `<div class="mv-comment" data-cid="${c.id}">
+                    <b>${esc(nameOf(c.author))}</b>${to ? `<span class="mv-reply-to">回复 ${esc(to)}：</span>` : ''}${c.text ? esc(c.text) : ''}
+                    ${c.image ? `<img class="mv-cimg" src="${c.image}" alt="表情包">` : ''}
+                </div>`;
+            }).join('');
+            const draft = S.drafts[p.id] || {};
             return `
             <div class="mv-card" data-id="${p.id}">
                 <div class="mv-head-row">
@@ -325,15 +381,17 @@ body.moments-mode #moments-view{
                 ${p.text ? `<div class="mv-text">${esc(p.text)}</div>` : ''}
                 ${p.image ? `<img class="mv-img" src="${p.image}" alt="动态图片">` : ''}
                 ${names.length ? `<div class="mv-likes"><i class="fas fa-heart"></i>${esc(names.join('、'))} 觉得很赞</div>` : ''}
-                ${comments ? `<div class="mv-comments">${comments}</div>` : ''}
                 <div class="mv-actions">
                     <button class="mv-act${liked ? ' liked' : ''}" data-act="like" data-id="${p.id}">
                         <i class="${liked ? 'fas' : 'far'} fa-heart"></i>${p.likes.length || ''}
                     </button>
                     <button class="mv-act" data-act="comment" data-id="${p.id}"><i class="far fa-comment"></i>${p.comments.length || '评论'}</button>
                 </div>
+                ${comments ? `<div class="mv-comments">${comments}</div>` : ''}
                 <div class="mv-cinput" id="mv-cinput-${p.id}" style="display:none;">
+                    <span class="mv-cpreview">${draft.sticker ? `<img src="${draft.sticker}" alt="">` : ''}</span>
                     <input type="text" placeholder="说点什么…" data-input="${p.id}">
+                    <button class="mv-sticker-btn" data-act="sticker" data-id="${p.id}" title="表情包"><i class="far fa-face-smile"></i></button>
                     <button data-act="send" data-id="${p.id}">发送</button>
                 </div>
             </div>`;
@@ -357,9 +415,63 @@ body.moments-mode #moments-view{
         const show = box.style.display === 'none';
         box.style.display = show ? 'flex' : 'none';
         if (show) {
+            ensureDraft(postId).replyTo = null;
             const input = box.querySelector('input');
-            if (input) input.focus();
+            if (input) {
+                input.placeholder = '说点什么…';
+                input.focus();
+            }
         }
+    }
+
+    function ensureDraft(postId) {
+        if (!S.drafts[postId]) S.drafts[postId] = {};
+        return S.drafts[postId];
+    }
+
+    /* 点某条评论 → 回复它 */
+    function startReply(postId, commentId) {
+        const p = S.data.posts.find(x => x.id === postId);
+        if (!p) return;
+        const c = p.comments.find(x => x.id === commentId);
+        if (!c) return;
+        const box = document.getElementById('mv-cinput-' + postId);
+        if (!box) return;
+        box.style.display = 'flex';
+        ensureDraft(postId).replyTo = commentId;
+        const input = box.querySelector('input');
+        if (input) {
+            input.placeholder = '回复 ' + nameOf(c.author) + '…';
+            input.focus();
+        }
+        box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    function openStickerPanel(postId) {
+        S.stickerTarget = postId;
+        const grid = document.getElementById('msp-grid');
+        const panel = document.getElementById('moments-sticker-panel');
+        if (!grid || !panel) return;
+        const pool = stickerPool();
+        S.stickerPool = pool;
+        grid.innerHTML = pool.length
+            ? pool.map((s, i) => `<img src="${s}" data-idx="${i}" alt="表情包">`).join('')
+            : '<div class="msp-empty">还没有表情包，先去聊天里收藏几个吧</div>';
+        panel.classList.add('visible');
+    }
+
+    function chooseSticker(url) {
+        const id = S.stickerTarget;
+        document.getElementById('moments-sticker-panel')?.classList.remove('visible');
+        if (!id) return;
+        ensureDraft(id).sticker = url;
+        const box = document.getElementById('mv-cinput-' + id);
+        if (!box) return;
+        box.style.display = 'flex';
+        const pv = box.querySelector('.mv-cpreview');
+        if (pv) pv.innerHTML = `<img src="${url}" alt="">`;
+        const input = box.querySelector('input');
+        if (input) input.focus();
     }
 
     function sendComment(postId) {
@@ -367,20 +479,27 @@ body.moments-mode #moments-view{
         if (!box) return;
         const input = box.querySelector('input');
         const text = (input && input.value || '').trim();
-        if (!text) return;
+        const draft = S.drafts[postId] || {};
+        const image = draft.sticker || null;
+        if (!text && !image) return;
         const p = S.data.posts.find(x => x.id === postId);
         if (!p) return;
-        p.comments.push({ id: 'c_' + Date.now() + rnd(), author: 'me', text, time: Date.now() });
+        const comment = { id: 'c_' + Date.now() + rnd(), author: 'me', text, time: Date.now() };
+        if (image) comment.image = image;
+        if (draft.replyTo) comment.replyTo = draft.replyTo;
+        p.comments.push(comment);
+        delete S.drafts[postId];
         save();
         renderList();
-        /* 梦角回评 */
-        scheduleReaction(postId, 'reply', 20 + Math.random() * 50);
+        /* 梦角回评（会回在这条评论下面） */
+        scheduleReaction(postId, 'reply', 20 + Math.random() * 50, comment.id);
     }
 
-    function scheduleReaction(postId, kind, delaySec) {
+    function scheduleReaction(postId, kind, delaySec, replyToId) {
         if (!S.data) return;
         S.data.pendingReactions.push({
             postId, kind,
+            replyToId: replyToId || null,
             at: Date.now() + delaySec * 1000
         });
         save();
@@ -403,12 +522,14 @@ body.moments-mode #moments-view{
             } else {
                 const text = oneCard();
                 if (text) {
-                    post.comments.push({
+                    const comment = {
                         id: 'c_' + Date.now() + rnd(),
                         author: 'partner',
                         text,
                         time: Date.now()
-                    });
+                    };
+                    if (r.replyToId) comment.replyTo = r.replyToId;
+                    post.comments.push(comment);
                     changed = true;
                 }
             }
@@ -543,6 +664,7 @@ body.moments-mode #moments-view{
             if (chat) S.chatScroll = chat.scrollTop;
         }
         document.body.classList.toggle('moments-mode', view === 'moments');
+        if (view === 'chat') document.getElementById('moments-sticker-panel')?.classList.remove('visible');
         if (view === 'moments') {
             renderList();
             if (S.data) { S.data.unread = false; save(); updateDot(); }
@@ -588,6 +710,12 @@ body.moments-mode #moments-view{
             e.target.value = '';
         });
         document.getElementById('mv-list')?.addEventListener('click', e => {
+            const card = e.target.closest('.mv-card');
+            const cEl = e.target.closest('.mv-comment[data-cid]');
+            if (cEl && card) {
+                startReply(card.dataset.id, cEl.dataset.cid);
+                return;
+            }
             const btn = e.target.closest('[data-act]');
             if (!btn) return;
             const id = btn.dataset.id;
@@ -595,6 +723,16 @@ body.moments-mode #moments-view{
             if (act === 'like') toggleLike(id);
             else if (act === 'comment') toggleCommentBox(id);
             else if (act === 'send') sendComment(id);
+            else if (act === 'sticker') openStickerPanel(id);
+        });
+        document.getElementById('msp-close')?.addEventListener('click', () => {
+            document.getElementById('moments-sticker-panel')?.classList.remove('visible');
+        });
+        document.getElementById('msp-grid')?.addEventListener('click', e => {
+            const img = e.target.closest('img[data-idx]');
+            if (!img) return;
+            const url = (S.stickerPool || [])[Number(img.dataset.idx)];
+            if (url) chooseSticker(url);
         });
         document.getElementById('mv-list')?.addEventListener('keydown', e => {
             if (e.key === 'Enter' && e.target.matches('.mv-cinput input')) {
