@@ -121,6 +121,10 @@
 body.moments-mode #moments-view{display:block;}
 body.moments-mode .main-chat-area{display:none;}
 body.moments-mode .input-area-wrapper{display:none !important;}
+body.moments-mode .header{display:none !important;}
+body.moments-mode #moments-view{
+    padding-top:calc(14px + env(safe-area-inset-top, 0px));
+}
 .mv-inner{max-width:640px;margin:0 auto;}
 .mv-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 2px;gap:8px;}
 .mv-top-left{display:flex;align-items:center;gap:6px;min-width:0;}
