@@ -103,29 +103,13 @@
         const el = document.createElement('style');
         el.id = 'moments-style';
         el.textContent = `
-#moments-tabs{
-    display:flex;justify-content:center;gap:30px;flex-shrink:0;
-    padding:6px 0 0;background:var(--header-bg);
-    border-bottom:1px solid var(--border-color);
-    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-    position:relative;z-index:9;
-}
-body.immersive-mode #moments-tabs{display:none;}
-.mt-tab{
-    position:relative;border:none;background:none;cursor:pointer;
-    font-size:13px;font-weight:600;color:var(--text-secondary);
-    padding:6px 4px 9px;letter-spacing:1px;transition:color .2s;
-}
-.mt-tab.active{color:var(--text-primary);}
-.mt-tab.active::after{
-    content:'';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);
-    width:18px;height:3px;border-radius:3px;background:var(--accent-color);
-}
-#moments-dot{
-    position:absolute;top:5px;right:-7px;width:7px;height:7px;border-radius:50%;
+#moments-header-btn{position:relative;}
+#moments-header-btn.active{color:var(--accent-color);background:var(--message-received-bg);}
+#moments-btn-dot{
+    position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;
     background:#ff4d4f;display:none;box-shadow:0 0 0 2px var(--header-bg);
 }
-#moments-dot.show{display:block;}
+#moments-btn-dot.show{display:block;}
 
 #moments-view{
     display:none;flex:1;overflow-y:auto;overflow-x:hidden;
@@ -138,7 +122,14 @@ body.moments-mode #moments-view{display:block;}
 body.moments-mode .main-chat-area{display:none;}
 body.moments-mode .input-area-wrapper{display:none !important;}
 .mv-inner{max-width:640px;margin:0 auto;}
-.mv-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 2px;}
+.mv-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 2px;gap:8px;}
+.mv-top-left{display:flex;align-items:center;gap:6px;min-width:0;}
+.mv-back{
+    width:28px;height:28px;border-radius:50%;border:none;cursor:pointer;
+    background:rgba(var(--accent-color-rgb),.1);color:var(--text-secondary);
+    display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;
+}
+.mv-back:hover{color:var(--accent-color);}
 .mv-title{font-size:15px;font-weight:700;color:var(--text-primary);letter-spacing:1px;}
 .mv-title small{font-size:10.5px;font-weight:400;color:var(--text-secondary);opacity:.65;margin-left:6px;letter-spacing:0;}
 .mv-compose-btn{
@@ -239,23 +230,32 @@ body.moments-mode .input-area-wrapper{display:none !important;}
 
     /* ---------------- DOM ---------------- */
     function injectDOM() {
-        if (document.getElementById('moments-tabs')) return;
+        if (document.getElementById('moments-header-btn')) return;
 
-        const tabs = document.createElement('div');
-        tabs.id = 'moments-tabs';
-        tabs.innerHTML = `
-            <button class="mt-tab active" data-view="chat">对话</button>
-            <button class="mt-tab" data-view="moments">动态<span id="moments-dot"></span></button>
-        `;
-        const header = document.querySelector('.header');
-        if (header && header.parentNode) header.parentNode.insertBefore(tabs, header.nextSibling);
+        /* 头部入口：占用原「夜间模式」按钮的位置 */
+        const themeBtn = document.getElementById('theme-toggle');
+        const btn = document.createElement('button');
+        btn.id = 'moments-header-btn';
+        btn.className = 'action-btn';
+        btn.title = '朋友圈';
+        btn.innerHTML = '<i class="fas fa-images"></i><span id="moments-btn-dot"></span>';
+        if (themeBtn && themeBtn.parentNode) {
+            themeBtn.parentNode.insertBefore(btn, themeBtn);
+            themeBtn.style.display = 'none';
+        } else {
+            const actions = document.querySelector('.header-actions');
+            if (actions) actions.appendChild(btn);
+        }
 
         const view = document.createElement('div');
         view.id = 'moments-view';
         view.innerHTML = `
             <div class="mv-inner">
                 <div class="mv-top">
-                    <div class="mv-title">我们的动态<small>日常碎片</small></div>
+                    <div class="mv-top-left">
+                        <button class="mv-back" id="mv-back"><i class="fas fa-chevron-left"></i></button>
+                        <div class="mv-title">朋友圈<small>我们的日常</small></div>
+                    </div>
                     <button class="mv-compose-btn" id="mv-compose-btn"><i class="fas fa-pen"></i> 发动态</button>
                 </div>
                 <div id="mv-list"></div>
@@ -281,7 +281,7 @@ body.moments-mode .input-area-wrapper{display:none !important;}
     }
 
     function updateDot() {
-        const dot = document.getElementById('moments-dot');
+        const dot = document.getElementById('moments-btn-dot');
         if (!dot) return;
         dot.classList.toggle('show', !!(S.data && S.data.unread));
     }
@@ -533,9 +533,7 @@ body.moments-mode .input-area-wrapper{display:none !important;}
     /* ---------------- 视图切换 ---------------- */
     function switchView(view) {
         S.view = view;
-        document.querySelectorAll('#moments-tabs .mt-tab').forEach(b => {
-            b.classList.toggle('active', b.dataset.view === view);
-        });
+        document.getElementById('moments-header-btn')?.classList.toggle('active', view === 'moments');
         if (view === 'moments') {
             const chat = document.getElementById('chat-container');
             if (chat) S.chatScroll = chat.scrollTop;
@@ -566,9 +564,10 @@ body.moments-mode .input-area-wrapper{display:none !important;}
 
     /* ---------------- 事件 ---------------- */
     function bindEvents() {
-        document.querySelectorAll('#moments-tabs .mt-tab').forEach(btn => {
-            btn.addEventListener('click', () => switchView(btn.dataset.view));
+        document.getElementById('moments-header-btn')?.addEventListener('click', () => {
+            switchView(S.view === 'moments' ? 'chat' : 'moments');
         });
+        document.getElementById('mv-back')?.addEventListener('click', () => switchView('chat'));
         document.getElementById('mv-compose-btn')?.addEventListener('click', openComposer);
         document.getElementById('mcom-close')?.addEventListener('click', closeComposer);
         document.getElementById('mcom-publish')?.addEventListener('click', publishPost);
