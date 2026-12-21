@@ -595,6 +595,7 @@ body.moments-mode #moments-view{
         if (changed) {
             await save();
             if (S.view === 'moments') renderList();
+            else showTabDot();
         }
     }
 
