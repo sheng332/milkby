@@ -11,6 +11,7 @@
         composerImage: null,
         drafts: {},
         stickerTarget: null,
+        saveWarned: false,
         loading: false,
     };
 
@@ -40,10 +41,25 @@
     }
 
     /* ---------------- 数据 ---------------- */
+    const sessionReady = () => {
+        try { return !!getStorageKey('__probe__'); } catch (e) { return false; }
+    };
+
+    /* 会话初始化是异步的，太早读取会拿到空数据，这里等它就绪 */
+    async function waitForSession(timeout) {
+        const start = Date.now();
+        while (!sessionReady()) {
+            if (Date.now() - start > (timeout || 10000)) return false;
+            await new Promise(r => setTimeout(r, 150));
+        }
+        return true;
+    }
+
     async function ensureData() {
         if (S.data) return S.data;
+        if (!sessionReady()) await waitForSession();
         let saved = null;
-        try { saved = await localforage.getItem(getStorageKey(KEY)); } catch (e) {}
+        try { saved = await localforage.getItem(getStorageKey(KEY)); } catch (e) { saved = null; }
         const d = (saved && typeof saved === 'object') ? saved : {};
         d.posts = Array.isArray(d.posts) ? d.posts : [];
         d.pendingReactions = Array.isArray(d.pendingReactions) ? d.pendingReactions : [];
@@ -59,8 +75,19 @@
     }
 
     function save() {
-        if (!S.data) return Promise.resolve();
-        return localforage.setItem(getStorageKey(KEY), S.data);
+        if (!S.data || !sessionReady()) return Promise.resolve();
+        try {
+            return localforage.setItem(getStorageKey(KEY), S.data).catch(err => {
+                console.warn('[moments] 保存失败:', err);
+                if (!S.saveWarned && typeof showNotification === 'function') {
+                    S.saveWarned = true;
+                    showNotification('朋友圈保存失败：本地存储空间可能不足', 'error', 3200);
+                }
+            });
+        } catch (e) {
+            console.warn('[moments] 保存失败:', e);
+            return Promise.resolve();
+        }
     }
 
     /* ---------------- 内容生成 ---------------- */
@@ -846,6 +873,7 @@ body.moments-mode #moments-view{
         injectCSS();
         injectDOM();
         bindEvents();
+        await waitForSession();
         await ensureData();
         renderList();
         updateDot();
